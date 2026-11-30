@@ -35,6 +35,7 @@ final class NativeTvView extends LinearLayout {
     private final TvLibrary library;
     private final PlaybackBookmarks bookmarks;
     private final java.util.List<Runnable> playbackLabels=new ArrayList<>();
+    private Runnable detailPlaybackLabel;
     private final LinearLayout nav,body;
     private final ScrollView scroll,detailScroll;
     private final LinearLayout detailBody;
@@ -115,7 +116,7 @@ final class NativeTvView extends LinearLayout {
     private void begin(int tab){
         generation++;source.cancelQueued();loading=false;detail=false;selectedTab=tab;
         detailGeneration++;detailScroll.setVisibility(GONE);detailBody.removeAllViews();scroll.setVisibility(VISIBLE);
-        body.removeAllViews();playbackLabels.clear();cards.clear();loadMoreButton=null;scroll.scrollTo(0,0);
+        body.removeAllViews();detailPlaybackLabel=null;playbackLabels.clear();cards.clear();loadMoreButton=null;scroll.scrollTo(0,0);
         for(int i=0;i<tabs.length;i++)tabs[i].setBackground(focusBackground(i==tab));
     }
     void select(int tab){
@@ -254,7 +255,7 @@ final class NativeTvView extends LinearLayout {
         Button play=button("播放 / 官方选集",()->{library.opened(item);host.play(item,item.url);});
         Button resume=button("继续观看",()->{PlaybackBookmarks.Entry e=bookmarks.forTitle(item);if(e!=null){library.opened(item);host.play(item,e.url);}});
         Runnable refresh=()->{PlaybackBookmarks.Entry e=bookmarks.forTitle(item);resume.setVisibility(e==null?GONE:VISIBLE);if(e!=null)resume.setText("继续观看 · "+ResumePolicy.time(e.position));};
-        playbackLabels.add(refresh);refresh.run();
+        detailPlaybackLabel=refresh;refresh.run();
         Button favorite=button(library.favorite(item)?"取消收藏":"加入收藏",()->{});
         favorite.setOnClickListener(v->{favoriteChanged=true;favorite.setText(library.toggle(item)?"取消收藏":"加入收藏");});
         Button back=button("返回列表",()->back());
@@ -325,7 +326,7 @@ final class NativeTvView extends LinearLayout {
     }
     boolean back(){
         if(detail){
-            detail=false;detailGeneration++;detailScroll.setVisibility(GONE);detailBody.removeAllViews();scroll.setVisibility(VISIBLE);
+            detail=false;detailPlaybackLabel=null;detailGeneration++;detailScroll.setVisibility(GONE);detailBody.removeAllViews();scroll.setVisibility(VISIBLE);
             if(selectedTab==3&&favoriteChanged){select(3);tabs[3].requestFocus();}
             else if(detailOrigin!=null&&detailOrigin.isShown())detailOrigin.requestFocus();
             else tabs[selectedTab].requestFocus();
@@ -335,7 +336,7 @@ final class NativeTvView extends LinearLayout {
         if(!tabs[0].hasFocus()){tabs[0].requestFocus();return true;}
         return false;
     }
-    void refreshPlaybackLabels(){for(Runnable update:playbackLabels)update.run();}
+    void refreshPlaybackLabels(){for(Runnable update:playbackLabels)update.run();if(detailPlaybackLabel!=null)detailPlaybackLabel.run();}
     void rememberFocus(){lastFocus=findFocus();}
     void restoreFocus(){
         if(lastFocus!=null&&lastFocus.isShown()&&lastFocus.requestFocus())return;

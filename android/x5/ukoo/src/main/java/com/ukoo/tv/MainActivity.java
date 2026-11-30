@@ -48,7 +48,7 @@ public final class MainActivity extends Activity {
     private PlaybackState playbackState;
     private String observedVideo,trackedVideo;
     private int trackedDuration,lastSavedPosition=-1;
-    private boolean resumedActivity,pollInFlight;
+    private boolean resumedActivity,pollInFlight,officialFullscreenKeys;
     private int pollEpoch;
     private final android.os.Handler playbackHandler=new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable playbackPoll=()->pollPlayback();
@@ -123,7 +123,7 @@ public final class MainActivity extends Activity {
         playerPanel=new PlayerPanel(this,new PlayerPanel.Host(){
             @Override public void command(int action){runPlayerCommand(action);}
             @Override public void episodes(){showOfficialEpisodes();}
-            @Override public void official(){hidePlayerPanel();if(fullscreen==null)setMouseMode(true);}
+            @Override public void official(){officialFullscreenKeys=fullscreen!=null;hidePlayerPanel();if(fullscreen==null)setMouseMode(true);else notice(R.string.official_fullscreen_keys);}
             @Override public void bookmark(){toggleTracking();}
             @Override public void resume(){resumeBookmark();}
             @Override public void close(){hidePlayerPanel();}
@@ -193,7 +193,7 @@ public final class MainActivity extends Activity {
     private boolean panelVisible(){return playerPanel!=null&&playerPanel.getVisibility()==View.VISIBLE;}
     private void showPlaybackControls(){
         if(!playerPage()){notice(R.string.native_player_unavailable);return;}
-        setMouseMode(false);playerPanel.bringToFront();
+        officialFullscreenKeys=false;setMouseMode(false);playerPanel.bringToFront();
         playerPanel.open(activeTitle==null?null:activeTitle.name);renderPlayerPanel();
         schedulePlayback(0);
     }
@@ -279,7 +279,7 @@ public final class MainActivity extends Activity {
     private void pollPlayback(){
         if(destroyed||!resumedActivity||!webMode||!playerPage()||(!panelVisible()&&trackedVideo==null))return;
         if(pollInFlight){schedulePlayback(1000);return;}
-        WebView current=browser;int g=navigationGeneration,epoch=pollEpoch;
+        WebView current=browser;int g=navigationGeneration,epoch=++pollEpoch;
         String key=ResumePolicy.key(current.getUrl());pollInFlight=true;
         // Recover from a renderer that never returns the evaluateJavascript callback.
         playbackHandler.postDelayed(()->{
@@ -458,7 +458,7 @@ public final class MainActivity extends Activity {
             }
             @Override public void onShowCustomView(View view, CustomViewCallback callback) {
                 if (fullscreen != null) { callback.onCustomViewHidden(); return; }
-                hidePlayerPanel();
+                hidePlayerPanel();officialFullscreenKeys=false;
                 setMouseMode(false);
                 fullscreen = view;
                 fullscreenCallback = callback;
@@ -683,7 +683,7 @@ public final class MainActivity extends Activity {
         View old = fullscreen;
         WebChromeClient.CustomViewCallback callback = fullscreenCallback;
         fullscreen = null;
-        fullscreenCallback = null;
+        fullscreenCallback = null;officialFullscreenKeys=false;
         root.removeView(old);
         column.setVisibility(View.VISIBLE);
         if (callback != null) callback.onCustomViewHidden();
@@ -705,7 +705,8 @@ public final class MainActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int key = event.getKeyCode();
         if(hasWindowFocus()&&playerPage()&&!mouseMode&&!panelVisible()&&fullscreen!=null
-            &&(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER)){
+            &&(key==KeyEvent.KEYCODE_MENU||key==KeyEvent.KEYCODE_INFO||
+               (!officialFullscreenKeys&&(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER)))){
             if(event.getAction()==KeyEvent.ACTION_UP)showPlaybackControls();return true;
         }
         if (!mouseMode || cursor == null || browser == null || !hasWindowFocus()) return super.dispatchKeyEvent(event);
@@ -799,7 +800,7 @@ public final class MainActivity extends Activity {
         if (cursor != null) { browserFrame.removeView(cursor); cursor = null; }
     }
     @Override protected void onPause() {
-        resumedActivity=false;stopPlaybackPolling();
+        resumedActivity=false;stopPlaybackPolling();stopTracking();
         if (browser != null) browser.onPause();
         flushCookies();
         super.onPause();

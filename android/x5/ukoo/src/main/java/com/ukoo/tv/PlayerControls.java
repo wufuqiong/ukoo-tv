@@ -1,18 +1,17 @@
 package com.ukoo.tv;
 
-/** Fixed user-initiated actions on the authorized site's HTML media element. */
+/** Fixed remote actions only on an unambiguous official video and within seekable ranges. */
 final class PlayerControls {
     private PlayerControls(){}
     static String script(int action){
         String operation;
         switch(action){
             case 0:operation="if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}else v.pause();";break;
-            case 1:operation="if(!isFinite(v.duration))return 'unavailable';v.currentTime=Math.max(0,v.currentTime-10);";break;
-            case 2:operation="if(!isFinite(v.duration))return 'unavailable';v.currentTime=Math.min(v.duration,v.currentTime+10);";break;
+            case 1:operation="var target=Math.max(0,v.currentTime-10);";break;
+            case 2:operation="var target=Math.min(v.duration,v.currentTime+10);";break;
             default:return null;
         }
-        return "(function(){try{if(location.protocol!=='https:'||location.hostname!=='v.youku.com')return 'unavailable';"
-            +"var v=document.querySelector('video');if(!v||v.readyState<1)return 'unavailable';"+operation
-            +"return 'ok';}catch(e){return 'unavailable';}})()";
+        String seek=action==0?"":"var ok=false;for(var i=0;i<v.seekable.length;i++){if(target>=v.seekable.start(i)&&target<=v.seekable.end(i)){ok=true;break;}}if(!ok)return 'unavailable';v.currentTime=target;";
+        return "(function(){try{"+PlaybackState.SELECT+operation+seek+"return 'ok';}catch(e){return 'unavailable';}})()";
     }
 }
