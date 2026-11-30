@@ -13,16 +13,22 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import javax.net.ssl.HttpsURLConnection;
 
 /** No cookies, authorization headers, device spoofing, redirects, or third-party data proxy. */
 final class CatalogSource {
     interface Result {void done(List<TitleItem> items,boolean failed);}
     interface ImageResult {void done(Bitmap bitmap);}
-    private final ExecutorService data=Executors.newSingleThreadExecutor();
-    private final ExecutorService pictures=Executors.newFixedThreadPool(3);
+    private final ThreadPoolExecutor data=pool(1,2);
+    private final ThreadPoolExecutor pictures=pool(3,200);
+    private static ThreadPoolExecutor pool(int threads,int limit){
+        return new ThreadPoolExecutor(threads,threads,0L,TimeUnit.MILLISECONDS,new LinkedBlockingQueue<>(limit),new ThreadPoolExecutor.DiscardOldestPolicy());
+    }
+    // A newly selected screen does not wait for old queued pages/posters.
+    void cancelQueued(){data.getQueue().clear();pictures.getQueue().clear();}
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final LruCache<String,Bitmap> images=new LruCache<String,Bitmap>(12*1024*1024){
         @Override protected int sizeOf(String key,Bitmap value){return value.getByteCount();}

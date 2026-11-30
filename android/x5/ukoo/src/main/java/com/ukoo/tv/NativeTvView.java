@@ -34,16 +34,20 @@ final class NativeTvView extends LinearLayout {
     private final CatalogSource source=new CatalogSource();
     private final TvLibrary library;
     private final LinearLayout nav,body;
-    private final ScrollView scroll;
+    private final ScrollView scroll,detailScroll;
+    private final LinearLayout detailBody;
     private final Button[] tabs=new Button[6];
     private final LinkedHashMap<String,TitleItem> index=new LinkedHashMap<>();
     private final List<TitleItem> catalog=new ArrayList<>();
     private final int columns,posterHeight;
-    private int page=1,category=0,generation=0,selectedTab=0,detailParent=0;
+    private int page=1,category=0,generation=0,selectedTab=0,detailGeneration=0;
     private boolean loading,closed,detail;
     private String query="";
     private View lastFocus;
-    private String returnTitle;
+    private View detailOrigin;
+    private boolean favoriteChanged;
+    private Button loadMoreButton;
+    private final Button[] categoryButtons=new Button[6];
     private final LinkedHashMap<String,View> cards=new LinkedHashMap<>();
 
     NativeTvView(Context c,Host host){
@@ -64,7 +68,13 @@ final class NativeTvView extends LinearLayout {
         scroll=new ScrollView(c);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.setFocusable(false);
         body=new LinearLayout(c);body.setOrientation(VERTICAL);body.setPadding(dp(4),dp(14),dp(4),dp(14));
         scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
-        addView(scroll,new LayoutParams(-1,0,1));
+        FrameLayout content=new FrameLayout(c);
+        content.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
+        detailScroll=new ScrollView(c);detailScroll.setFillViewport(true);detailScroll.setFocusable(false);
+        detailBody=new LinearLayout(c);detailBody.setOrientation(VERTICAL);detailBody.setPadding(dp(4),dp(16),dp(4),dp(16));
+        detailScroll.addView(detailBody,new ScrollView.LayoutParams(-1,-2));
+        content.addView(detailScroll,new FrameLayout.LayoutParams(-1,-1));detailScroll.setVisibility(GONE);
+        addView(content,new LayoutParams(-1,0,1));
         select(0);tabs[0].requestFocus();
     }
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
@@ -99,12 +109,13 @@ final class NativeTvView extends LinearLayout {
         LayoutParams lp=new LayoutParams(-1,-2);lp.setMargins(0,0,0,dp(12));body.addView(t,lp);
     }
     private void begin(int tab){
-        generation++;loading=false;detail=false;selectedTab=tab;
-        body.removeAllViews();cards.clear();scroll.scrollTo(0,0);
+        generation++;source.cancelQueued();loading=false;detail=false;selectedTab=tab;
+        detailGeneration++;detailScroll.setVisibility(GONE);detailBody.removeAllViews();scroll.setVisibility(VISIBLE);
+        body.removeAllViews();cards.clear();loadMoreButton=null;scroll.scrollTo(0,0);
         for(int i=0;i<tabs.length;i++)tabs[i].setBackground(focusBackground(i==tab));
     }
     void select(int tab){
-        returnTitle=null;begin(tab);
+        begin(tab);
         switch(tab){
             case 0: home();break;
             case 1: categories();break;
@@ -118,33 +129,43 @@ final class NativeTvView extends LinearLayout {
     private void home(){
         List<TitleItem> recent=library.items("recent");
         if(!recent.isEmpty()){heading("最近打开");grid(recent.subList(0,Math.min(columns,recent.size())));}
+        heading("影视分类");
+        categoryStrip(true);
         heading("热门电视剧");
         category=0;page=1;catalog.clear();requestPage(false);
     }
     private void categories(){
         heading("影视分类");
+        categoryStrip(false);
+        heading(CatalogPolicy.CATEGORIES[category]);
+        page=1;catalog.clear();requestPage(false);
+    }
+    private void categoryStrip(boolean home){
         LinearLayout row=new LinearLayout(getContext());
         for(int i=0;i<CatalogPolicy.CATEGORIES.length;i++){
             final int n=i;Button b=button(CatalogPolicy.CATEGORIES[i],()->{
-                category=n;begin(1);categories();tabs[1].requestFocus();
+                category=n;begin(1);categories();categoryButtons[n].requestFocus();
             });
-            b.setBackground(focusBackground(i==category));
+            categoryButtons[i]=b;
+            b.setBackground(focusBackground(!home&&i==category));
             LayoutParams lp=new LayoutParams(0,dp(46),1);lp.setMargins(dp(3),0,dp(3),0);row.addView(b,lp);
         }
         body.addView(row,new LayoutParams(-1,dp(52)));
-        heading(CatalogPolicy.CATEGORIES[category]);
-        page=1;catalog.clear();requestPage(false);
     }
     private void requestPage(boolean append){
         if(loading||closed)return;
         loading=true;final int g=generation,c=category,p=page;
-        TextView loadingView=text("正在加载…",16,MUTED,false);body.addView(loadingView);
+        TextView loadingView=text("正在加载…",16,MUTED,false);
+        if(append&&loadMoreButton!=null)loadMoreButton.setText("正在加载…");else body.addView(loadingView);
         source.page(c,p,(items,failed)->{
             if(closed||g!=generation)return;
             loading=false;body.removeView(loadingView);
+            boolean restore=loadMoreButton!=null&&loadMoreButton.hasFocus();
+            if(loadMoreButton!=null){body.removeView(loadMoreButton);loadMoreButton=null;}
             if(failed){
                 note("影视目录暂不可用。");
-                action("重试",()->{begin(selectedTab);if(selectedTab==0)home();else categories();});
+                action("重试",()->{begin(selectedTab);if(selectedTab==0)home();else categories();tabs[selectedTab].requestFocus();});
+                if(restore&&!detail)tabs[selectedTab].requestFocus();
                 action("打开优酷官方分类",()->host.web(TvRoutes.category(c)));
                 return;
             }
@@ -156,13 +177,16 @@ final class NativeTvView extends LinearLayout {
             }
             if(added.isEmpty()){
                 note(append?"没有更多内容":"暂无影视内容");
-                action("打开优酷官方分类",()->host.web(TvRoutes.category(c)));return;
+                action("打开优酷官方分类",()->host.web(TvRoutes.category(c)));
+                if(restore&&!detail)tabs[selectedTab].requestFocus();return;
             }
             grid(added);
+            if(restore&&!detail){View target=cards.get(added.get(0).url);if(target!=null)target.requestFocus();}
             if(page<5&&catalog.size()<180){
                 Button more=button("加载更多",()->{});LayoutParams lp=new LayoutParams(-1,dp(48));
                 lp.setMargins(0,dp(8),0,0);body.addView(more,lp);
-                more.setOnClickListener(v->{body.removeView(more);page++;requestPage(true);});
+                loadMoreButton=more;
+                more.setOnClickListener(v->{if(!loading){page++;requestPage(true);}});
             }
         });
     }
@@ -188,29 +212,32 @@ final class NativeTvView extends LinearLayout {
             tile.addView(summary,new LayoutParams(-1,dp(22)));
             LayoutParams lp=new LayoutParams(0,-2,1);lp.setMargins(dp(4),dp(4),dp(4),dp(8));row.addView(tile,lp);
             cards.put(item.url,tile);
-            tile.setOnClickListener(v->{returnTitle=item.url;showDetail(item);});
+            tile.setOnClickListener(v->showDetail(item,tile));
             final int g=generation;
             source.poster(item.image,b->{if(!closed&&g==generation)image.setImageBitmap(b);});
             if(i==items.size()-1)for(int j=(i%columns)+1;j<columns;j++)row.addView(new View(getContext()),new LayoutParams(0,1,1));
         }
     }
-    private void showDetail(TitleItem item){
-        detailParent=selectedTab;begin(selectedTab);detail=true;
-        heading(item.name);
+    private void showDetail(TitleItem item,View origin){
+        detailOrigin=origin;favoriteChanged=false;detail=true;int dg=++detailGeneration;
+        detailBody.removeAllViews();scroll.setVisibility(GONE);detailScroll.setVisibility(VISIBLE);detailScroll.scrollTo(0,0);
+        TextView heading=text(item.name,28,Color.WHITE,true);
+        LayoutParams titleLp=new LayoutParams(-1,-2);titleLp.bottomMargin=dp(18);detailBody.addView(heading,titleLp);
         LinearLayout hero=new LinearLayout(getContext());hero.setGravity(Gravity.CENTER_VERTICAL);
         ImageView poster=new ImageView(getContext());poster.setScaleType(ImageView.ScaleType.CENTER_CROP);poster.setBackgroundColor(PANEL);
         hero.addView(poster,new LayoutParams(dp(170),dp(235)));
         LinearLayout actions=new LinearLayout(getContext());actions.setOrientation(VERTICAL);actions.setPadding(dp(22),0,0,0);
         hero.addView(actions,new LayoutParams(0,-2,1));
-        TextView summary=text(item.summary.isEmpty()?"":item.summary,18,MUTED,false);actions.addView(summary);
+        if(!item.summary.isEmpty())actions.addView(text(item.summary,18,MUTED,false));
         Button play=button("播放 / 官方选集",()->{library.opened(item);host.web(item.url);});
         Button favorite=button(library.favorite(item)?"取消收藏":"加入收藏",()->{});
-        favorite.setOnClickListener(v->favorite.setText(library.toggle(item)?"取消收藏":"加入收藏"));
+        favorite.setOnClickListener(v->{favoriteChanged=true;favorite.setText(library.toggle(item)?"取消收藏":"加入收藏");});
         Button back=button("返回列表",()->back());
         for(Button b:new Button[]{play,favorite,back}){LayoutParams lp=new LayoutParams(-1,dp(52));lp.setMargins(0,dp(8),0,0);actions.addView(b,lp);}
-        body.addView(hero,new LayoutParams(-1,-2));
-        note("剧集、清晰度及会员权限以优酷官方播放器为准。");
-        final int g=generation;source.poster(item.image,b->{if(!closed&&g==generation)poster.setImageBitmap(b);});
+        detailBody.addView(hero,new LayoutParams(-1,-2));
+        TextView note=text("剧集、清晰度及会员权限以优酷官方播放器为准。",16,MUTED,false);
+        LayoutParams noteLp=new LayoutParams(-1,-2);noteLp.topMargin=dp(16);detailBody.addView(note,noteLp);
+        source.poster(item.image,b->{if(!closed&&detail&&dg==detailGeneration)poster.setImageBitmap(b);});
         play.requestFocus();
     }
     private void search(){
@@ -220,7 +247,12 @@ final class NativeTvView extends LinearLayout {
         input.setHintTextColor(MUTED);input.setHint("输入影视名称");input.setText(query);
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(100)});input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         row.addView(input,new LayoutParams(0,dp(52),1));
-        Runnable submit=()->{query=input.getText().toString().trim();begin(2);search();tabs[2].requestFocus();};
+        Runnable submit=()->{
+            query=input.getText().toString().trim();
+            android.view.inputmethod.InputMethodManager ime=(android.view.inputmethod.InputMethodManager)getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+            if(ime!=null)ime.hideSoftInputFromWindow(input.getWindowToken(),0);
+            begin(2);search();tabs[2].requestFocus();
+        };
         Button go=button("搜索",submit);row.addView(go,new LayoutParams(dp(100),dp(48)));
         input.setOnEditorActionListener((v,id,event)->{if(id==EditorInfo.IME_ACTION_SEARCH){submit.run();return true;}return false;});
         body.addView(row,new LayoutParams(-1,-2));
@@ -256,7 +288,13 @@ final class NativeTvView extends LinearLayout {
         action("打开优酷官方网站",()->host.web(NavigationPolicy.HOME));
     }
     boolean back(){
-        if(detail){int target=detailParent;select(target);tabs[target].requestFocus();return true;}
+        if(detail){
+            detail=false;detailGeneration++;detailScroll.setVisibility(GONE);detailBody.removeAllViews();scroll.setVisibility(VISIBLE);
+            if(selectedTab==3&&favoriteChanged){select(3);tabs[3].requestFocus();}
+            else if(detailOrigin!=null&&detailOrigin.isShown())detailOrigin.requestFocus();
+            else tabs[selectedTab].requestFocus();
+            detailOrigin=null;return true;
+        }
         if(selectedTab!=0){select(0);tabs[0].requestFocus();return true;}
         if(!tabs[0].hasFocus()){tabs[0].requestFocus();return true;}
         return false;

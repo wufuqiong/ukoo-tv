@@ -8,10 +8,7 @@ import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
-import android.text.InputFilter;
 import android.view.Gravity;
-import android.view.inputmethod.EditorInfo;
-import android.widget.EditText;
 import android.net.http.SslError;
 import android.os.Bundle;
 import android.os.Build;
@@ -145,7 +142,7 @@ public final class MainActivity extends Activity {
                 WebView current=browser;int g=navigationGeneration;
                 current.evaluateJavascript(command,result->{
                     if(!destroyed&&webMode&&current==browser&&g==navigationGeneration
-                        &&!"\\\"ok\\\"".equals(result))notice(R.string.native_player_unavailable);
+                        &&!"\"ok\"".equals(result))notice(R.string.native_player_unavailable);
                 });
             }).setNegativeButton(R.string.cancel,null).show();
     }
@@ -212,6 +209,7 @@ public final class MainActivity extends Activity {
         cookies.setAcceptThirdPartyCookies(browser,compatibilityCookies);
         browser.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                if (view != browser || destroyed) return true;
                 if (!req.isForMainFrame()) {
                     return !"https".equalsIgnoreCase(req.getUrl().getScheme());
                 }
@@ -227,6 +225,7 @@ public final class MainActivity extends Activity {
                 return null;
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                if(view!=browser||destroyed)return;
                 navigationGeneration++;
                 qrActionInFlight=false;
                 if (qrRequested && !TvRoutes.isAccountPage(url)) cancelQr();
@@ -248,16 +247,17 @@ public final class MainActivity extends Activity {
             }
             @Override public void onReceivedSslError(WebView view,SslErrorHandler handler,SslError error) {
                 handler.cancel();
+                if(view!=browser||destroyed)return;
                 markFailure("TLS 证书验证失败",R.string.tls_error);
             }
             @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error) {
-                if (request.isForMainFrame()) markFailure("网络错误 " + error.getErrorCode(),R.string.load_error);
+                if (view==browser&&!destroyed&&request.isForMainFrame()) markFailure("网络错误 " + error.getErrorCode(),R.string.load_error);
             }
             @Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
-                if (request.isForMainFrame()) markFailure("HTTP " + response.getStatusCode(),R.string.load_error);
+                if (view==browser&&!destroyed&&request.isForMainFrame()) markFailure("HTTP " + response.getStatusCode(),R.string.load_error);
             }
             @Override public void onPageFinished(WebView view, String url) {
-                if (view != browser || !NavigationPolicy.allows(url)) return;
+                if (destroyed || view != browser || !NavigationPolicy.allows(url)) return;
                 flushCookies();
                 if (!failed) {
                     pageState = "页面已加载";
@@ -327,51 +327,6 @@ public final class MainActivity extends Activity {
     private void openAccount() { openOfficial(NavigationPolicy.ACCOUNT,true); }
     private void restoreNavFocus() {
         (lastNavButton == null ? homeButton : lastNavButton).requestFocus();
-    }
-    private void showCategories() {
-        setMouseMode(false);
-        new AlertDialog.Builder(this).setTitle(R.string.tv_categories)
-            .setItems(R.array.tv_categories,(d,index)->openOfficial(TvRoutes.category(index),true))
-            .setNegativeButton(R.string.cancel,null).show();
-    }
-    private void showSearch() {
-        setMouseMode(false);
-        EditText input=new EditText(this);
-        input.setSingleLine(true);
-        input.setTextSize(20);
-        input.setHint(R.string.search_hint);
-        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(100)});
-        input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        FrameLayout box=new FrameLayout(this);
-        box.setPadding(dp(24),dp(12),dp(24),0);
-        box.addView(input,new FrameLayout.LayoutParams(-1,-2));
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(R.string.tv_search)
-            .setView(box).setPositiveButton(R.string.tv_search,null)
-            .setNegativeButton(R.string.cancel,null).create();
-        dialog.setOnShowListener(d->{
-            Runnable submit=()->{
-                String url=TvRoutes.search(input.getText().toString());
-                if (url==null) { input.setError(getString(R.string.search_hint)); return; }
-                dialog.dismiss();
-                openOfficial(url,true);
-            };
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->submit.run());
-            input.setOnEditorActionListener((v,id,event)->{
-                if (id==EditorInfo.IME_ACTION_SEARCH) { submit.run(); return true; }
-                return false;
-            });
-            input.requestFocus();
-        });
-        dialog.show();
-    }
-    private void showAccount() {
-        setMouseMode(false);
-        new AlertDialog.Builder(this).setTitle(R.string.tv_account)
-            .setItems(R.array.account_actions,(d,index)->{
-                if (index==0) startQr();
-                else if (index==1) openAccount();
-                else showSettings();
-            }).setNegativeButton(R.string.cancel,null).show();
     }
     private void startQr() {
         openOfficial(NavigationPolicy.ACCOUNT,true,true);
@@ -447,6 +402,7 @@ public final class MainActivity extends Activity {
             status.setVisibility(View.VISIBLE);
         }
         browser.loadUrl(url);
+        homeButton.requestFocus();
         if (qr) {
             final int requestId=qrRequestId;
             WebView current=browser;
@@ -576,7 +532,7 @@ public final class MainActivity extends Activity {
     }
 
     private void setMouseMode(boolean active) {
-        if (cursor == null || browser == null) return;
+        if (cursor == null || browser == null) {mouseMode=false;mouseConfirmDown=false;return;}
         mouseMode = active && fullscreen == null && !resetting;
         mouseConfirmDown = false;
         cursor.setVisibility(mouseMode ? View.VISIBLE : View.GONE);
@@ -623,14 +579,6 @@ public final class MainActivity extends Activity {
         if (qrRequested) { cancelQr(); updateStatus(); }
         if (mouseMode) { setMouseMode(false); restoreNavFocus(); return; }
         if (browser != null && browser.hasFocus()) { restoreNavFocus(); return; }
-        if (browser != null && browser.canGoBack()) {
-            android.webkit.WebBackForwardList history = browser.copyBackForwardList();
-            int previous = history.getCurrentIndex()-1;
-            if (previous >= 0 && NavigationPolicy.allows(history.getItemAtIndex(previous).getUrl())) {
-                browser.goBack();
-                return;
-            }
-        }
         returnToNative();
     }
 
@@ -669,15 +617,16 @@ public final class MainActivity extends Activity {
 
     private void disposeBrowser() {
         if (browser != null) {
-            browser.stopLoading();
+            WebView old=browser;
+            browser=null;
+            old.stopLoading();
             if (resetting) {
-                browser.clearHistory();
-                browser.clearCache(true);
-                browser.clearFormData();
+                old.clearHistory();
+                old.clearCache(true);
+                old.clearFormData();
             }
-            browserFrame.removeView(browser);
-            browser.destroy();
-            browser = null;
+            browserFrame.removeView(old);
+            old.destroy();
         }
         if (cursor != null) { browserFrame.removeView(cursor); cursor = null; }
     }

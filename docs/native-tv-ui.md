@@ -21,3 +21,8 @@ Build and lint on Mac mini; install with same debug signature; confirm all nativ
 
 ## Known limits
 Native anonymous directory endpoint and image URLs are based on upstream source, not confirmed current on-device. Native full-site search, native episode data, verified playback progress and auto-resume are not implemented; official page remains fallback. Account QR and VIP remain unverified. Source tests added, not executed by this commit; full Gradle and real-device testing still pending. Do not mark complete acceptance before owner retest.
+
+## UI interaction refinements
+- Retain the list view, page and scroll position behind the native detail screen; restore the original poster focus on Back. When removing a favorite from its list, refresh that list. Returning from official playback stops and destroys the WebView and restores the selected native action.
+- Category shortcut row on home, focus retained on the selected category, and pagination keeps its loading button until the new page arrives. Old queued catalogue and image work is dropped when switching screens; in-flight operations remain timeout-bounded and generation-guarded.
+- Fixed the JavaScript success status comparison; removed the obsolete browser-first menu methods. No test results are claimed for this iteration.
