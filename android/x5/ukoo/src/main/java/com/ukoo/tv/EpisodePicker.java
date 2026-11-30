@@ -33,7 +33,7 @@ final class EpisodePicker {
             if(focus==null||selected)focus=button;
             if(i==items.size()-1)for(int j=i%cols+1;j<cols;j++)row.addView(new View(c),new LinearLayout.LayoutParams(0,1,1));
         }
-        Button target=focus;dialog.setOnShowListener(d->{if(target!=null)target.requestFocus();});dialog.show();
+        Button target=focus;dialog.setOnShowListener(d->{if(dialog.getWindow()!=null)dialog.getWindow().setLayout((int)(c.getResources().getDisplayMetrics().widthPixels*0.84f),-2);if(target!=null)target.requestFocus();});dialog.show();
     }
     private static int dp(Context c,int n){return (int)(n*c.getResources().getDisplayMetrics().density+0.5f);}
     private static GradientDrawable shape(Context c,int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(c,7));d.setStroke(dp(c,2),stroke);return d;}

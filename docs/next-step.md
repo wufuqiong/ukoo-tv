@@ -161,3 +161,6 @@ Read this file, the design document, and the current test report first. Review n
 
 ## 0.5.0 consolidated UI retest
 Read the final sections of native-tv-ui.md for the playback overlay, bookmark, multi-category shelf, remote fallback and focus acceptance cases. Build once after UI review; do not request incremental APK installs. 18 independent pure Java assertions passed, full Android build and all 0.5.0 device checks remain NOT RUN. Use the existing Mac mini toolchain and signing key; preserve the prior baseline report and append new results by tested commit. No emulator.
+
+## 0.6.0 consolidated acceptance
+Latest iteration adds compact controls, native numbered episode grid, playback speed, explicit next/one-shot auto-next, bounded poster disk cache, lazy viewport loading, metadata cache and UI simplification. Read native-tv-ui.md latest sections. Build once from latest main and verify all prior cases plus rate, numbered episodes, official quality/subtitles fallback, end-only one-shot next and cancellation, cache size/expiry, category retries, scrolling and focus. No emulator or incremental TV installations. Full build and Sony tests remain pending.

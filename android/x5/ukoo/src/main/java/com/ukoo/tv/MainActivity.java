@@ -186,7 +186,7 @@ public final class MainActivity extends Activity {
         if(!playerPage()){notice(R.string.native_episodes_unavailable);return;}
         WebView current=browser;int g=navigationGeneration;String key=ResumePolicy.key(current.getUrl());
         current.evaluateJavascript(PublicLinks.EPISODES,raw->{
-            if(destroyed||!resumedActivity||!webMode||browser!=current||g!=navigationGeneration
+            if(destroyed||!resumedActivity||!webMode||!panelVisible()||browser!=current||g!=navigationGeneration
                 ||!key.equals(ResumePolicy.key(current.getUrl())))return;
             result.accept(PublicLinks.parse(raw));
         });
@@ -235,7 +235,7 @@ public final class MainActivity extends Activity {
     private void cancelAutoNext(){autoFrom=null;autoTarget=null;autoDuration=0;}
     private boolean maybeAutoNext(){
         if(autoTarget==null)return false;
-        if(playbackState==null||!autoFrom.equals(observedVideo)||!ResumePolicy.sameDuration(autoDuration,playbackState.duration)){
+        if(playbackState==null||trackedVideo==null||!autoFrom.equals(trackedVideo)||!autoFrom.equals(observedVideo)||!ResumePolicy.sameDuration(autoDuration,playbackState.duration)){
             cancelAutoNext();return false;
         }
         // Do not infer completion from a near-end timestamp or skip credits/ads.
@@ -307,7 +307,7 @@ public final class MainActivity extends Activity {
                     executePlayer(PlaybackState.resume(entry.position,entry.duration));
             }).show();
     }
-    private void stopTracking(){trackedVideo=null;trackedDuration=0;lastSavedPosition=-1;}
+    private void stopTracking(){cancelAutoNext();trackedVideo=null;trackedDuration=0;lastSavedPosition=-1;}
     private void persistPlayback(){
         if(trackedVideo==null||playbackState==null||activeTitle==null)return;
         if(!trackedVideo.equals(observedVideo)||!ResumePolicy.sameDuration(trackedDuration,playbackState.duration)){

@@ -58,3 +58,6 @@ The 0.4.0 native UI additionally includes best-effort public search/episode link
 
 ## Playback and home UI iteration (0.5.0)
 Native fullscreen control overlay, multi-category shelves, and bounded owner-confirmed local bookmarks with explicit resume are implemented. See native-tv-ui.md. Preserve official playback and authorization; no intermediate TV retest requested.
+
+## 0.6.0 interaction and performance iteration
+Compact player overlay, native episode grid and speed controls, one-shot opt-in next, bounded public metadata/poster caches and viewport poster loading. Official quality/subtitle and fallback remain with provider; no native quality API. See native-tv-ui.md for consolidated verification.
