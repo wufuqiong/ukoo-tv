@@ -1,0 +1,23 @@
+# Native TV UI — 0.4.0
+
+Owner requested completion of the TV UI before combined real-device testing. Baseline e07fee9. This iteration replaces the browser-first home with a native Java view hierarchy, not a web skin.
+
+## Screen flow
+- Native top navigation (Home, Categories, Search, Favorites, Account, Settings), dark TV theme, large D-pad targets and high-contrast focus.
+- Home: recent opened titles + popular TV catalogue, real posters and titles, paged results. Categories: six categories, native cards and pagination. Empty/error state and official web fallback.
+- Native detail: poster, title, provider summary, Play / official episodes, local favorite. No invented plot, metadata, episode data or playback rights.
+- Search: native input and results over locally loaded catalogue and local lists; full-site results use the official search page, since no verified public search API is available. This is not a native full-site search.
+- Favorites and recently opened are local and bounded (60 each). Recent is a clicked title, not playback history or progress. Clear recent explicitly. No data uploaded.
+- Account: explicit QR action and official account center, login settings. Official QR UI remains provider-dependent; prior bounded activation retained.
+- Settings: login settings, diagnostics, official site fallback.
+- Web playback only when selected. Four compact controls: return to native, playback actions, pointer, more. Standard video pause/play/seek commands are attempted only on v.youku.com when user requests them; official controls handle episodes, quality, subtitles, fullscreen and entitlement. Return destroys WebView and retains native page/focus (cookies flushed). No promise of native episode selection, actual resume, or control of iframe-based media.
+- UI source in NativeTvView.java, catalog in CatalogSource/TitleItem/CatalogPolicy, local lists in TvLibrary. No new runtime dependencies or permissions. Keep min SDK 28, same applicationId and signing.
+
+## Data and security
+Catalogue uses the public category data format from upstream web/tv-web/js/youku/home.js, anonymous HTTPS without cookies/credential headers, identity spoofing or redirects. Endpoint may be unavailable; show failure + retry + official website fallback, not fake content. Catalogue links limited to canonical official v.youku.com v_show/v_nextstage IDs; strip unrelated query/fragment, retain only public series ID. Posters HTTPS only from scoped CDN domains, no redirect, bounded download/decoding and cache. No native requests for authentication or video streams; preserve TLS, WebView navigation policy, media permission, backup exclusions. No upstream remote scripts/services.
+
+## Combined acceptance (deferred by owner)
+Build and lint on Mac mini; install with same debug signature; confirm all native screens, focus at 1080p/4K, no clipping, loading/empty/error/retry, pagination, poster loading, search input/official results, detail and local lists, Back/focus restoration, returning from playback stops sound, video controls and official episodes/quality. Then repeat T01–T12 including actual QR login, session retention and authorized VIP playback. Verify old Android 9 WebView 66 and invalid certificate refusal. Do not test on emulator. Prior 0.2.0 device PASS does not prove 0.4.0 works.
+
+## Known limits
+Native anonymous directory endpoint and image URLs are based on upstream source, not confirmed current on-device. Native full-site search, native episode data, verified playback progress and auto-resume are not implemented; official page remains fallback. Account QR and VIP remain unverified. Source tests added, not executed by this commit; full Gradle and real-device testing still pending. Do not mark complete acceptance before owner retest.

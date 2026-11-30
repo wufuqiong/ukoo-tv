@@ -50,3 +50,6 @@ See [Phase 2 device test](phase-2-device-test.md). System WebView remains the ba
 
 ## TV UI iteration (0.3.0)
 See [TV UI iteration and retest](tv-ui-iteration.md). Native focus navigation, category/search public routes, explicit official QR entry and zoom controls are implemented. Native catalogue and further playback features remain deferred. No claim of successful QR or VIP playback until Sony retest.
+
+## Native TV UI (0.4.0)
+The owner requested completing the UI before combined testing. See [native UI design and acceptance](native-tv-ui.md). Native browsing and local lists now lead; official WebView handles authorization, playback and full-site search fallback. Native episode data and progress remain open.

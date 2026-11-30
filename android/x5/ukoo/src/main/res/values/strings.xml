@@ -45,4 +45,10 @@
     <string-array name="tool_actions">
         <item>遥控鼠标</item><item>重试当前页 / 扫码</item><item>放大网页</item><item>缩小网页</item><item>运行诊断</item><item>设置</item>
     </string-array>
+    <string name="native_return">返回影视</string>
+    <string name="native_player">播放控制</string>
+    <string name="native_player_unavailable">当前网页播放器不支持此操作，请使用官方播放控制。</string>
+    <string-array name="native_playback_actions">
+        <item>播放 / 暂停</item><item>后退 10 秒</item><item>前进 10 秒</item><item>官方选集 / 清晰度（遥控鼠标）</item>
+    </string-array>
 </resources>

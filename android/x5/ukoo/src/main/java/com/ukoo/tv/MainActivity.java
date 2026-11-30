@@ -43,6 +43,9 @@ import java.io.ByteArrayInputStream;
 
 public final class MainActivity extends Activity {
     private FrameLayout root, browserFrame;
+    private NativeTvView nativeTv;
+    private boolean webMode;
+    private String lastWebUrl=NavigationPolicy.HOME;
     private LinearLayout column, toolbar;
     private WebView browser;
     private CursorOverlay cursor;
@@ -80,10 +83,9 @@ public final class MainActivity extends Activity {
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         toolbar.setPadding(dp(16), dp(8), dp(16), dp(8));
         toolbar.setBackgroundColor(Color.rgb(18,25,35));
-        homeButton = button(R.string.tv_home, v -> openHome());
-        button(R.string.tv_categories, v -> showCategories());
-        button(R.string.tv_search, v -> showSearch());
-        button(R.string.tv_account, v -> showAccount());
+        homeButton = button(R.string.native_return, v -> returnToNative());
+        button(R.string.native_player, v -> showPlaybackControls());
+        button(R.string.cursor, v -> setMouseMode(true));
         button(R.string.tv_more, v -> showTools());
         lastNavButton=homeButton;
         column.addView(toolbar, new LinearLayout.LayoutParams(-1,-2));
@@ -98,20 +100,54 @@ public final class MainActivity extends Activity {
         column.addView(status,new LinearLayout.LayoutParams(-1,-2));
         browserFrame = new FrameLayout(this);
         column.addView(browserFrame, new LinearLayout.LayoutParams(-1,0,1));
+        nativeTv=new NativeTvView(this,new NativeTvView.Host(){
+            @Override public void web(String url){openOfficial(url,true);}
+            @Override public void signIn(){startQr();}
+            @Override public void account(){openAccount();}
+            @Override public void settings(){showSettings();}
+            @Override public void diagnostics(){showDiagnostics();}
+        });
+        root.addView(nativeTv,new FrameLayout.LayoutParams(-1,-1));
+        column.setVisibility(View.GONE);
         setContentView(root);
-        try {
-            createBrowser();
-            openHome();
-            homeButton.requestFocus();
-        } catch (RuntimeException unavailable) {
-            disposeBrowser();
-            TextView notice = new TextView(this);
-            notice.setText(R.string.webview_error);
-            notice.setTextSize(22);
-            notice.setPadding(dp(24),dp(24),dp(24),dp(24));
-            browserFrame.addView(notice);
-            markFailure("WebView 初始化失败",R.string.webview_error);
+        nativeTv.restoreFocus();
+    }
+
+    private void enterWeb(){
+        if(!webMode){
+            nativeTv.rememberFocus();
+            nativeTv.setVisibility(View.GONE);
+            column.setVisibility(View.VISIBLE);
+            webMode=true;
         }
+    }
+    private void returnToNative(){
+        if(!webMode||resetting)return;
+        cancelQr();cancelMediaRequest();exitFullscreen();setMouseMode(false);
+        flushCookies();
+        // Destroy the player when leaving, not merely hide a still-playing view.
+        disposeBrowser();
+        browserFrame.removeAllViews();
+        column.setVisibility(View.GONE);webMode=false;
+        nativeTv.setVisibility(View.VISIBLE);nativeTv.restoreFocus();
+    }
+    private void showPlaybackControls(){
+        setMouseMode(false);
+        if(browser==null||!NavigationPolicy.allowsPlayerPage(browser.getUrl())){
+            notice(R.string.native_player_unavailable);return;
+        }
+        new AlertDialog.Builder(this).setTitle(R.string.native_player)
+            .setItems(R.array.native_playback_actions,(d,index)->{
+                if(index==3){setMouseMode(true);return;}
+                if(browser==null||!NavigationPolicy.allowsPlayerPage(browser.getUrl()))return;
+                String command=PlayerControls.script(index);
+                if(command==null)return;
+                WebView current=browser;int g=navigationGeneration;
+                current.evaluateJavascript(command,result->{
+                    if(!destroyed&&webMode&&current==browser&&g==navigationGeneration
+                        &&!"\\\"ok\\\"".equals(result))notice(R.string.native_player_unavailable);
+                });
+            }).setNegativeButton(R.string.cancel,null).show();
     }
 
     private Button button(int label, View.OnClickListener action) {
@@ -390,6 +426,8 @@ public final class MainActivity extends Activity {
     private void openOfficial(String url,boolean pointer) { openOfficial(url,pointer,false); }
     private void openOfficial(String url,boolean pointer,boolean qr) {
         if (resetting || !NavigationPolicy.allows(url)) return;
+        enterWeb();
+        lastWebUrl=url;
         cancelQr();
         if (browser == null) {
             try {
@@ -431,7 +469,7 @@ public final class MainActivity extends Activity {
         if (resetting) return;
         if (qrRequested || (browser!=null && TvRoutes.isAccountPage(browser.getUrl()))) { startQr(); return; }
         String current = browser == null ? null : browser.getUrl();
-        openOfficial(NavigationPolicy.allows(current) ? current : NavigationPolicy.HOME,false);
+        openOfficial(NavigationPolicy.allows(current) ? current : lastWebUrl,false);
     }
     private void flushCookies() {
         if (cookieAvailable) CookieManager.getInstance().flush();
@@ -580,6 +618,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (resetting) return;
+        if (!webMode) { if(!nativeTv.back())super.onBackPressed(); return; }
         if (fullscreen != null) { exitFullscreen(); return; }
         if (qrRequested) { cancelQr(); updateStatus(); }
         if (mouseMode) { setMouseMode(false); restoreNavFocus(); return; }
@@ -592,11 +631,11 @@ public final class MainActivity extends Activity {
                 return;
             }
         }
-        super.onBackPressed();
+        returnToNative();
     }
 
     private void confirmReset() {
-        if (browser == null || resetting) return;
+        if (resetting) return;
         new AlertDialog.Builder(this).setTitle(R.string.reset_title)
             .setMessage(R.string.reset_message)
             .setNegativeButton(R.string.cancel,null)
@@ -604,7 +643,10 @@ public final class MainActivity extends Activity {
     }
 
     private void resetSession() {
-        if (browser == null || resetting) return;
+        if (resetting) return;
+        if(browser==null){
+            try{createBrowser();}catch(RuntimeException unavailable){disposeBrowser();notice(R.string.webview_error);return;}
+        }
         resetting = true;
         cancelQr();
         compatibilityCookies=false;
@@ -618,9 +660,8 @@ public final class MainActivity extends Activity {
             if (destroyed) return;
             resetting = false;
             try {
-                createBrowser();
-                openHome();
-                homeButton.requestFocus();
+                if(webMode){createBrowser();openOfficial(NavigationPolicy.HOME,false);homeButton.requestFocus();}
+                else nativeTv.restoreFocus();
                 notice(R.string.reset_done);
             } catch (RuntimeException unavailable) { notice(R.string.webview_error); }
         });
@@ -651,6 +692,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         destroyed = true;
+        if(nativeTv!=null)nativeTv.close();
         cancelQr();
         cancelMediaRequest();
         flushCookies();
