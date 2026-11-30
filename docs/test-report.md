@@ -109,6 +109,12 @@ JUnit 报告为 `android/x5/ukoo/build/reports/tests/testDebugUnitTest/index.htm
 
 **验收结论：** Phase 1 的环境、构建和静态检查通过，索尼实际安装失败。Phase 2 的设备验证阻塞。两个阶段均未完成真机验收。未执行模拟器测试。
 
+### 官方固件复验准备
+
+Mac mini 下载的 `PKG6.7220` 国行固件 ZIP 大小与索尼公布的 1,399,717,895 字节一致，压缩包完整性检查通过。FAT32 / MBR U 盘按照该型号的官方目录布局准备。电视成功挂载 U 盘，并完整读取 1,399,480,202 字节的 `.pkg`。电视端 SHA-256 与下载原件一致（`4d86927115c7b613d32232bab327dcf11f5fed63c58bc98602853ff84bea59e2`）。清理 macOS 自动生成的附属文件后，固件目录内仅有官方 `.pkg`。换口、恢复官方目录并重新插入后，所有者仍未看到升级提示。所有者也报告在官方「系统软件更新」菜单选择在线更新后未见响应。
+
+日志有 USB 挂载及 `MEDIA_MOUNTED` 记录，随后记录 `com.sony.dtv.systemupdate/.service.OtbAgentService` 无法启动，包管理器查询也未能解析该服务。该记录尚不足以判定 USB 更新未触发的根因。复核系统仍为 Android 8.0.0 / API 26 / 构建 665201，APK 安装阻塞依旧。下一次真机验证可以使用所有者手头已经升级至 Android 9 的同款索尼电视，待确认设备及 ADB 授权后从 T01 开始。[索尼中国固件说明](https://service.sony.com.cn/content/casch/download/firm/00000026.html)
+
 ## 未解决问题与下一阶段建议
 
 1. 索尼中国的 `PKG6.7220.****CNA` 升级名单已确认包含 `KD-55X7000D`。所有者提供的同批购入参考电视画面显示 Android 9、内部构建 672201。按官方 USB 流程升级待测电视后，重新读取其 API 和 WebView 再从 T01 复验。[索尼中国 KD-55X7000D 固件升级](https://service.sony.com.cn/content/casch/download/firm/00000026.html)
