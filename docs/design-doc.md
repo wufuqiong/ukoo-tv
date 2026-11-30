@@ -47,3 +47,6 @@ See [Phase 2 device test](phase-2-device-test.md). System WebView remains the ba
 - Open Account and select the QR sign-in action using only the TV remote. The official Youku UI displays a scannable code. Provide a remote-accessible way to retry when it expires or fails to load.
 - After the owner completes the official flow, confirm the signed-in state on the TV and verify session retention after reopening the app and rebooting the TV. Keep the official QR code, sign-in data, and session within the official WebView flow.
 - If Youku does not offer the QR flow on the device, explain that QR sign-in is unavailable and record T05 as blocked. Treat official QR sign-in as validated only after the owner completes a successful scan on the TV.
+
+## TV UI iteration (0.3.0)
+See [TV UI iteration and retest](tv-ui-iteration.md). Native focus navigation, category/search public routes, explicit official QR entry and zoom controls are implemented. Native catalogue and further playback features remain deferred. No claim of successful QR or VIP playback until Sony retest.

@@ -2,12 +2,12 @@
 
 ## 0. Scope and current baseline
 
-This handoff records the Phase 1 and Phase 2 baseline and the owner's retest plan. The owner confirmed basic operation and free playback on Sony Android 9. The current experience is close to the Youku website. The next development task is to scope the TV UI update, then run the detailed device checks on the updated build.
+This handoff records the Phase 1 and Phase 2 baseline and the owner's retest plan. The owner confirmed basic operation and free playback on Sony Android 9. The current experience is close to the Youku website. The TV UI update (0.3.0) is implemented as a native navigation and QR-entry iteration. Read [tv-ui-iteration.md](tv-ui-iteration.md) and run the detailed device checks on the updated build.
 
 - Repository: https://github.com/wufuqiong/ukoo-tv
-- Branch: main; baseline before this handoff: b34fee6abe587ff1eb1d9cc6715ad147590b6469.
+- Branch: main; prior verified build baseline: 763d11086e03f46ba16f2cbd7bff25d34eebc3a8; UI iteration starts from 7c3bed80e0c3f6ed6253f9b90ba51211586786e8.
 - Upstream: VonChange/utao, 99c413ae3e5c5245ac714c32eb5d5c90ab63199b; retain GPL-3.0 and attribution.
-- Version: 0.2.0 (versionCode 2); application ID com.ukoo.tv.
+- Version: 0.3.0 (versionCode 3); application ID com.ukoo.tv.
 - Build root: android/x5; ONLY Gradle module :ukoo is included. The old :app and web/tv-web are upstream reference sources, not shipped in the new APK.
 - Java 17, Gradle wrapper 8.7, AGP 8.6.0, min SDK 28 (Android 9), compile/target SDK 34.
 - Platform is Android TV / Google TV (Sony), not Apple tvOS. On a Mac use Android SDK + Gradle + ADB; Xcode itself cannot build Android APKs. A coding agent can execute these commands in the local terminal.
@@ -83,7 +83,7 @@ BT="$ANDROID_HOME/build-tools/34.0.0"
 shasum -a 256 "$APK"
 ```
 
-Inspect merged manifest (locate via find ukoo/build/intermediates -name AndroidManifest.xml; select the debug merged manifest) and APK contents. Verify com.ukoo.tv, 0.2.0 or documented later version, TV launcher, touchscreen optional, no legacy X5 modules, no legacy updater/boot receiver/LAN service, INTERNET as the only explicitly requested app permission, cleartext and backup disabled. Check installed runtime WebView separately on device. GitHub Actions workflow android-build.yml is optional; local build is sufficient. Downloaded CI APKs may have a different debug signing key.
+Inspect merged manifest (locate via find ukoo/build/intermediates -name AndroidManifest.xml; select the debug merged manifest) and APK contents. Verify com.ukoo.tv, 0.3.0 or documented later version, TV launcher, touchscreen optional, no legacy X5 modules, no legacy updater/boot receiver/LAN service, INTERNET as the only explicitly requested app permission, cleartext and backup disabled. Check installed runtime WebView separately on device. GitHub Actions workflow android-build.yml is optional; local build is sufficient. Downloaded CI APKs may have a different debug signing key.
 
 Gate B: build/test results, lint triage, manifest checks, APK signature and SHA-256 recorded. Do not install or use the real account until baseline checks pass.
 
@@ -141,7 +141,7 @@ Review logs locally; remove any personal information and secrets before saving o
 - Login failure: try official account/home page login; check whether site presents QR. Only if necessary, explicitly enable the existing session-only third-party-cookie compatibility setting and retry. If official auth needs an additional origin or popup, document the exact sanitized origin and reason; review narrowly scoped change and regression tests before implementation. No broad allowlist or generic JS bridge.
 - Free video fails: distinguish official unsupported-browser notice, network, protected-media permission, decoder, iframe visibility and player error. Evaluate system WebView capabilities first; propose a separate safe X5 experiment only when justified.
 - Free video works but VIP fails: check official account state, title, region, device entitlement and DRM error. If provider denies access, report service limitation; no circumvention.
-- The owner has deferred detailed tests until the TV UI update. Use the verified Android 9 baseline to scope that work. On the updated build, record any P0 failures or blockers with the diagnosis and next step.
+- The owner deferred detailed tests until the TV UI update. The 0.3.0 code is ready for build and Android 9 retest. On the updated build, record any P0 failures or blockers with the diagnosis and next step.
 
 ## 6. Deliverables / acceptance record
 
@@ -157,4 +157,4 @@ Report the current baseline and the post-UI results separately. Full Phase 2 acc
 
 ## 7. Instructions for the next agent
 
-Read this file, the design document, and the current test report first. Confirm the TV UI scope with the owner before implementation. For the updated build, verify the environment, build and run unit tests, inspect the APK, and then run the Sony TV checks in order. Ask the owner to operate official sign-in. Record unavailable checks as NOT RUN or BLOCKED and commit the results to main.
+Read this file, the design document, and the current test report first. The current iteration scope is native navigation, public category/search routes and explicit official QR entry; review tv-ui-iteration.md before building. For the updated build, verify the environment, build and run unit tests, inspect the APK, and then run the Sony TV checks in order. Ask the owner to operate official sign-in. Record unavailable checks as NOT RUN or BLOCKED and commit the results to main.

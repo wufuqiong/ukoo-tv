@@ -27,4 +27,22 @@
     <string name="cookie_message">官方登录可能通过跨站 iframe 使用 Cookie。仅在本次 App 运行中允许第三方 Cookie；可能增加网页跟踪。默认关闭，不改变设备身份或会员权益。开启后请重试账号页。</string>
     <string name="cookie_on">本次运行已允许第三方 Cookie，请重试账号页</string>
     <string name="cookie_off">已禁止第三方 Cookie</string>
+    <string name="tv_home">首页</string>
+    <string name="tv_categories">分类</string>
+    <string name="tv_search">搜索</string>
+    <string name="tv_account">账号 / 扫码</string>
+    <string name="tv_more">更多</string>
+    <string name="search_hint">输入影视名称</string>
+    <string name="qr_wait">正在打开官方登录页面…</string>
+    <string name="qr_opened">请在优酷官方登录框选择扫码，用手机优酷扫一扫；如需放大，按返回后选择更多。</string>
+    <string name="qr_manual">未找到自动登录入口。请用遥控鼠标点击官方登录按钮；如仍无扫码选项，记录为暂不可用。</string>
+    <string-array name="tv_categories">
+        <item>电视剧</item><item>电影</item><item>综艺</item><item>动漫</item><item>少儿</item><item>纪录片</item>
+    </string-array>
+    <string-array name="account_actions">
+        <item>扫码登录</item><item>优酷账号中心</item><item>登录设置 / 清除登录</item>
+    </string-array>
+    <string-array name="tool_actions">
+        <item>遥控鼠标</item><item>重试当前页 / 扫码</item><item>放大网页</item><item>缩小网页</item><item>运行诊断</item><item>设置</item>
+    </string-array>
 </resources>

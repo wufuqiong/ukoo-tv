@@ -5,6 +5,13 @@ import android.app.AlertDialog;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.text.InputFilter;
+import android.view.Gravity;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
 import android.net.http.SslError;
 import android.os.Bundle;
 import android.os.Build;
@@ -39,7 +46,12 @@ public final class MainActivity extends Activity {
     private LinearLayout column, toolbar;
     private WebView browser;
     private CursorOverlay cursor;
-    private Button homeButton;
+    private Button homeButton, accountButton, moreButton;
+    private Button lastNavButton;
+    private boolean qrRequested;
+    private boolean qrActionInFlight;
+    private int qrAttempts;
+    private static final int QR_MAX_ATTEMPTS = 12;
     private ProgressBar progress;
     private TextView status;
     private AlertDialog mediaDialog;
@@ -64,19 +76,22 @@ public final class MainActivity extends Activity {
         root.addView(column, new FrameLayout.LayoutParams(-1,-1));
         toolbar = new LinearLayout(this);
         toolbar.setOrientation(LinearLayout.HORIZONTAL);
-        toolbar.setPadding(dp(12), dp(4), dp(12), dp(4));
-        homeButton = button(R.string.home, v -> openHome());
-        button(R.string.account, v -> openAccount());
-        button(R.string.cursor, v -> setMouseMode(!mouseMode));
-        button(R.string.retry, v -> retryPage());
-        button(R.string.diagnostics, v -> showDiagnostics());
-        button(R.string.settings, v -> showSettings());
+        toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        toolbar.setPadding(dp(16), dp(8), dp(16), dp(8));
+        toolbar.setBackgroundColor(Color.rgb(18,25,35));
+        homeButton = button(R.string.tv_home, v -> openHome());
+        button(R.string.tv_categories, v -> showCategories());
+        button(R.string.tv_search, v -> showSearch());
+        accountButton = button(R.string.tv_account, v -> showAccount());
+        moreButton = button(R.string.tv_more, v -> showTools());
+        lastNavButton=homeButton;
         column.addView(toolbar, new LinearLayout.LayoutParams(-1,-2));
         progress = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
         column.addView(progress,new LinearLayout.LayoutParams(-1,dp(3)));
         status = new TextView(this);
-        status.setTextSize(12);
+        status.setTextSize(14);
+        status.setTextColor(Color.rgb(203,218,235));
         status.setPadding(dp(12),0,dp(12),dp(3));
         status.setText(R.string.loading);
         column.addView(status,new LinearLayout.LayoutParams(-1,-2));
@@ -100,11 +115,37 @@ public final class MainActivity extends Activity {
 
     private Button button(int label, View.OnClickListener action) {
         Button b = new Button(this);
+        b.setId(View.generateViewId());
         b.setText(label);
+        b.setTextSize(17);
+        b.setAllCaps(false);
+        b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        b.setTextColor(Color.WHITE);
+        b.setGravity(Gravity.CENTER);
         b.setFocusable(true);
-        b.setOnClickListener(action);
-        toolbar.addView(b,new LinearLayout.LayoutParams(-2,-2));
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setPadding(dp(8),0,dp(8),0);
+        StateListDrawable bg=new StateListDrawable();
+        bg.addState(new int[]{android.R.attr.state_focused},navBackground(0xff225c8d,0xffb8dfff));
+        bg.addState(new int[]{android.R.attr.state_pressed},navBackground(0xff225c8d,0xffb8dfff));
+        bg.addState(new int[]{},navBackground(0xff283442,0xff283442));
+        b.setBackground(bg);
+        b.setOnClickListener(v -> {
+            lastNavButton=b;
+            action.onClick(v);
+        });
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1f);
+        lp.setMargins(dp(4),0,dp(4),0);
+        toolbar.addView(b,lp);
         return b;
+    }
+    private GradientDrawable navBackground(int color,int stroke) {
+        GradientDrawable d=new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(8));
+        d.setStroke(dp(2),stroke);
+        return d;
     }
 
     @SuppressWarnings("deprecation")
@@ -114,6 +155,9 @@ public final class MainActivity extends Activity {
         WebSettings s = browser.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        s.setSupportZoom(true);
+        s.setBuiltInZoomControls(true);
+        s.setDisplayZoomControls(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setAllowFileAccessFromFileURLs(false);
@@ -147,6 +191,8 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 navigationGeneration++;
+                qrActionInFlight=false;
+                if (qrRequested && !TvRoutes.isAccountPage(url)) cancelQr();
                 cancelMediaRequest();
                 if ("about:blank".equals(url)) return;
                 failed = false;
@@ -176,10 +222,15 @@ public final class MainActivity extends Activity {
             @Override public void onPageFinished(WebView view, String url) {
                 if (view != browser || !NavigationPolicy.allows(url)) return;
                 flushCookies();
-                if (!failed) { pageState = "页面已加载"; updateStatus(); }
+                if (!failed) {
+                    pageState = "页面已加载";
+                    updateStatus();
+                    if (qrRequested && TvRoutes.isAccountPage(url)) attemptQr(view,navigationGeneration);
+                }
             }
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 if (view != browser) return false;
+                cancelQr();
                 cancelMediaRequest();
                 exitFullscreen();
                 setMouseMode(false);
@@ -237,8 +288,104 @@ public final class MainActivity extends Activity {
     private void notice(int res) { if (!destroyed) Toast.makeText(this,res,Toast.LENGTH_SHORT).show(); }
     private void openHome() { openOfficial(NavigationPolicy.HOME,false); }
     private void openAccount() { openOfficial(NavigationPolicy.ACCOUNT,true); }
-    private void openOfficial(String url,boolean pointer) {
+    private void restoreNavFocus() {
+        (lastNavButton == null ? homeButton : lastNavButton).requestFocus();
+    }
+    private void showCategories() {
+        setMouseMode(false);
+        new AlertDialog.Builder(this).setTitle(R.string.tv_categories)
+            .setItems(R.array.tv_categories,(d,index)->openOfficial(TvRoutes.category(index),true))
+            .setNegativeButton(R.string.cancel,null).show();
+    }
+    private void showSearch() {
+        setMouseMode(false);
+        EditText input=new EditText(this);
+        input.setSingleLine(true);
+        input.setTextSize(20);
+        input.setHint(R.string.search_hint);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(100)});
+        input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        FrameLayout box=new FrameLayout(this);
+        box.setPadding(dp(24),dp(12),dp(24),0);
+        box.addView(input,new FrameLayout.LayoutParams(-1,-2));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(R.string.tv_search)
+            .setView(box).setPositiveButton(R.string.tv_search,null)
+            .setNegativeButton(R.string.cancel,null).create();
+        dialog.setOnShowListener(d->{
+            Runnable submit=()->{
+                String url=TvRoutes.search(input.getText().toString());
+                if (url==null) { input.setError(getString(R.string.search_hint)); return; }
+                dialog.dismiss();
+                openOfficial(url,true);
+            };
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->submit.run());
+            input.setOnEditorActionListener((v,id,event)->{
+                if (id==EditorInfo.IME_ACTION_SEARCH) { submit.run(); return true; }
+                return false;
+            });
+            input.requestFocus();
+        });
+        dialog.show();
+    }
+    private void showAccount() {
+        setMouseMode(false);
+        new AlertDialog.Builder(this).setTitle(R.string.tv_account)
+            .setItems(R.array.account_actions,(d,index)->{
+                if (index==0) startQr();
+                else if (index==1) openAccount();
+                else showSettings();
+            }).setNegativeButton(R.string.cancel,null).show();
+    }
+    private void startQr() {
+        openOfficial(NavigationPolicy.ACCOUNT,true,true);
+    }
+    private void cancelQr() {
+        qrRequested=false;
+        qrActionInFlight=false;
+        qrAttempts=0;
+    }
+    private void attemptQr(WebView view,int generation) {
+        if (!qrRequested || qrActionInFlight || destroyed || resetting || failed || view!=browser
+                || generation!=navigationGeneration || !TvRoutes.isAccountPage(view.getUrl())) return;
+        qrActionInFlight=true;
+        qrAttempts++;
+        view.evaluateJavascript(OfficialLogin.OPEN_SCRIPT,result->{
+            if (!qrRequested || destroyed || resetting || view!=browser || generation!=navigationGeneration) return;
+            qrActionInFlight=false;
+            if (OfficialLogin.opened(result)) {
+                cancelQr();
+                status.setText(R.string.qr_opened);
+                status.setVisibility(View.VISIBLE);
+                return;
+            }
+            if (qrAttempts>=QR_MAX_ATTEMPTS) {
+                cancelQr();
+                status.setText(R.string.qr_manual);
+                status.setVisibility(View.VISIBLE);
+                return;
+            }
+            view.postDelayed(()->attemptQr(view,generation),500);
+        });
+    }
+    private void showTools() {
+        setMouseMode(false);
+        new AlertDialog.Builder(this).setTitle(R.string.tv_more)
+            .setItems(R.array.tool_actions,(d,index)->{
+                switch(index) {
+                    case 0: setMouseMode(true); break;
+                    case 1: retryPage(); break;
+                    case 2: if(browser!=null) { browser.zoomIn(); setMouseMode(true); } break;
+                    case 3: if(browser!=null) { browser.zoomOut(); setMouseMode(true); } break;
+                    case 4: showDiagnostics(); break;
+                    case 5: showSettings(); break;
+                    default: break;
+                }
+            }).setNegativeButton(R.string.cancel,null).show();
+    }
+    private void openOfficial(String url,boolean pointer) { openOfficial(url,pointer,false); }
+    private void openOfficial(String url,boolean pointer,boolean qr) {
         if (resetting || !NavigationPolicy.allows(url)) return;
+        cancelQr();
         if (browser == null) {
             try {
                 browserFrame.removeAllViews();
@@ -251,15 +398,22 @@ public final class MainActivity extends Activity {
         }
         exitFullscreen();
         setMouseMode(false);
+        qrRequested=qr;
+        if (qr) {
+            status.setText(R.string.qr_wait);
+            status.setVisibility(View.VISIBLE);
+        }
         browser.loadUrl(url);
         if (pointer) {
-            browser.post(() -> {
-                if (browser != null && !destroyed && !resetting) setMouseMode(true);
+            WebView current=browser;
+            current.post(() -> {
+                if (browser == current && !destroyed && !resetting) setMouseMode(true);
             });
         }
     }
     private void retryPage() {
         if (resetting) return;
+        if (qrRequested || (browser!=null && TvRoutes.isAccountPage(browser.getUrl()))) { startQr(); return; }
         String current = browser == null ? null : browser.getUrl();
         openOfficial(NavigationPolicy.allows(current) ? current : NavigationPolicy.HOME,false);
     }
@@ -268,7 +422,8 @@ public final class MainActivity extends Activity {
     }
     private void updateStatus() {
         status.setText(pageState + (failed ? " · " + failure : ""));
-        if (failed) progress.setVisibility(View.INVISIBLE);
+        status.setVisibility(failed || qrRequested || "加载中".equals(pageState) ? View.VISIBLE : View.GONE);
+        if (failed) { progress.setVisibility(View.INVISIBLE); cancelQr(); }
     }
     private void markFailure(String reason,int message) {
         failed=true;
@@ -290,6 +445,7 @@ public final class MainActivity extends Activity {
             return;
         }
         cancelMediaRequest();
+        setMouseMode(false);
         pendingMedia=request;
         mediaDialog=new AlertDialog.Builder(this)
             .setTitle(R.string.media_title).setMessage(R.string.media_message)
@@ -378,7 +534,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
-        if (!mouseMode || cursor == null || browser == null) return super.dispatchKeyEvent(event);
+        if (!mouseMode || cursor == null || browser == null || !hasWindowFocus()) return super.dispatchKeyEvent(event);
         int key = event.getKeyCode();
         boolean confirm = key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER;
         boolean direction = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN
@@ -386,7 +542,7 @@ public final class MainActivity extends Activity {
         if (key == KeyEvent.KEYCODE_BACK) {
             if (event.getAction() == KeyEvent.ACTION_UP) {
                 setMouseMode(false);
-                homeButton.requestFocus();
+                restoreNavFocus();
             }
             return true;
         }
@@ -408,8 +564,8 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if (resetting) return;
         if (fullscreen != null) { exitFullscreen(); return; }
-        if (mouseMode) { setMouseMode(false); homeButton.requestFocus(); return; }
-        if (browser != null && browser.hasFocus()) { homeButton.requestFocus(); return; }
+        if (mouseMode) { setMouseMode(false); restoreNavFocus(); return; }
+        if (browser != null && browser.hasFocus()) { restoreNavFocus(); return; }
         if (browser != null && browser.canGoBack()) {
             android.webkit.WebBackForwardList history = browser.copyBackForwardList();
             int previous = history.getCurrentIndex()-1;
@@ -432,6 +588,7 @@ public final class MainActivity extends Activity {
     private void resetSession() {
         if (browser == null || resetting) return;
         resetting = true;
+        cancelQr();
         compatibilityCookies=false;
         cancelMediaRequest();
         setMouseMode(false);
@@ -476,6 +633,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         destroyed = true;
+        cancelQr();
         cancelMediaRequest();
         flushCookies();
         exitFullscreen();
