@@ -1,0 +1,40 @@
+name: Android debug APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android/x5/ukoo/**'
+      - 'android/x5/settings.gradle'
+      - 'android/x5/build.gradle'
+      - 'android/x5/gradle/**'
+      - 'android/x5/gradle.properties'
+      - '.github/workflows/android-build.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK platform
+        run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+      - name: Unit tests and debug build
+        working-directory: android/x5
+        run: bash gradlew --no-daemon :ukoo:testDebugUnitTest :ukoo:assembleDebug
+      - name: Inspect APK
+        run: |
+          APK=android/x5/ukoo/build/outputs/apk/debug/ukoo-debug.apk
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump permissions "$APK"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ukoo-tv-debug
+          path: android/x5/ukoo/build/outputs/apk/debug/ukoo-debug.apk
+          if-no-files-found: error
