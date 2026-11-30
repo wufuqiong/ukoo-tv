@@ -53,4 +53,9 @@
     </string-array>
     <string name="native_episodes">官方剧集列表</string>
     <string name="native_episodes_unavailable">当前播放器未提供可识别的剧集链接，请使用官方选集。</string>
+    <string name="bookmark_unavailable">正片进度暂不可用，请先打开影视正片。</string>
+    <string name="bookmark_confirm">记录正片进度？</string>
+    <string name="bookmark_message">请确认当前正在播放你选择的正片。仅记录本机进度；切换剧集或媒体时停止记录。</string>
+    <string name="resume_confirm">恢复上次进度？</string>
+    <string name="resume_message">确认当前为同一正片后，尝试恢复至 %1$s。仅在官方播放器允许的范围内操作。</string>
 </resources>

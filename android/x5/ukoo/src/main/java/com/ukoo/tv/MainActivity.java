@@ -42,6 +42,16 @@ public final class MainActivity extends Activity {
     private FrameLayout root, browserFrame;
     private NativeTvView nativeTv;
     private boolean webMode;
+    private PlayerPanel playerPanel;
+    private PlaybackBookmarks bookmarks;
+    private TitleItem activeTitle;
+    private PlaybackState playbackState;
+    private String observedVideo,trackedVideo;
+    private int trackedDuration,lastSavedPosition=-1;
+    private boolean resumedActivity,pollInFlight;
+    private int pollEpoch;
+    private final android.os.Handler playbackHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable playbackPoll=()->pollPlayback();
     private String lastWebUrl=NavigationPolicy.HOME;
     private String publicSearchQuery;
     private int publicSearchId;
@@ -99,8 +109,10 @@ public final class MainActivity extends Activity {
         column.addView(status,new LinearLayout.LayoutParams(-1,-2));
         browserFrame = new FrameLayout(this);
         column.addView(browserFrame, new LinearLayout.LayoutParams(-1,0,1));
+        bookmarks=new PlaybackBookmarks(this);
         nativeTv=new NativeTvView(this,new NativeTvView.Host(){
-            @Override public void web(String url){openOfficial(url,true);}
+            @Override public void web(String url){activeTitle=null;openOfficial(url,true);}
+            @Override public void play(TitleItem title,String url){activeTitle=title;openOfficial(url,true);}
             @Override public void searchWeb(String query){openPublicSearch(query);}
             @Override public void signIn(){startQr();}
             @Override public void account(){openAccount();}
@@ -108,6 +120,17 @@ public final class MainActivity extends Activity {
             @Override public void diagnostics(){showDiagnostics();}
         });
         root.addView(nativeTv,new FrameLayout.LayoutParams(-1,-1));
+        playerPanel=new PlayerPanel(this,new PlayerPanel.Host(){
+            @Override public void command(int action){runPlayerCommand(action);}
+            @Override public void episodes(){showOfficialEpisodes();}
+            @Override public void official(){hidePlayerPanel();if(fullscreen==null)setMouseMode(true);}
+            @Override public void bookmark(){toggleTracking();}
+            @Override public void resume(){resumeBookmark();}
+            @Override public void close(){hidePlayerPanel();}
+            @Override public void leave(){returnToNative();}
+        });
+        playerPanel.setVisibility(View.GONE);
+        root.addView(playerPanel,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
         column.setVisibility(View.GONE);
         setContentView(root);
         nativeTv.restoreFocus();
@@ -123,13 +146,14 @@ public final class MainActivity extends Activity {
     }
     private void returnToNative(){
         if(!webMode||resetting)return;
+        hidePlayerPanel();stopPlaybackPolling();stopTracking();activeTitle=null;
         cancelPublicSearch();cancelQr();cancelMediaRequest();exitFullscreen();setMouseMode(false);
         flushCookies();
         // Destroy the player when leaving, not merely hide a still-playing view.
         disposeBrowser();
         browserFrame.removeAllViews();
         column.setVisibility(View.GONE);webMode=false;
-        nativeTv.setVisibility(View.VISIBLE);nativeTv.restoreFocus();
+        nativeTv.setVisibility(View.VISIBLE);nativeTv.refreshPlaybackLabels();nativeTv.restoreFocus();
     }
     private void cancelPublicSearch(){publicSearchQuery=null;publicSearchId++;}
     private void openPublicSearch(String query){
@@ -158,31 +182,117 @@ public final class MainActivity extends Activity {
         current.evaluateJavascript(PublicLinks.EPISODES,raw->{
             if(destroyed||!webMode||browser!=current||g!=navigationGeneration)return;
             java.util.List<TitleItem> episodes=PublicLinks.parse(raw);
-            if(episodes.isEmpty()){notice(R.string.native_episodes_unavailable);setMouseMode(true);return;}
+            if(episodes.isEmpty()){notice(R.string.native_episodes_unavailable);hidePlayerPanel();if(fullscreen!=null)exitFullscreen();setMouseMode(true);return;}
             String[] labels=new String[episodes.size()];for(int i=0;i<labels.length;i++)labels[i]=episodes.get(i).name;
             new AlertDialog.Builder(this).setTitle(R.string.native_episodes)
                 .setItems(labels,(d,i)->openOfficial(episodes.get(i).url,true))
                 .setNegativeButton(R.string.cancel,null).show();
         });
     }
+    private boolean playerPage(){return browser!=null&&ResumePolicy.key(browser.getUrl())!=null;}
+    private boolean panelVisible(){return playerPanel!=null&&playerPanel.getVisibility()==View.VISIBLE;}
     private void showPlaybackControls(){
-        setMouseMode(false);
-        if(browser==null||!NavigationPolicy.allowsPlayerPage(browser.getUrl())){
-            notice(R.string.native_player_unavailable);return;
+        if(!playerPage()){notice(R.string.native_player_unavailable);return;}
+        setMouseMode(false);playerPanel.bringToFront();
+        playerPanel.open(activeTitle==null?null:activeTitle.name);renderPlayerPanel();
+        schedulePlayback(0);
+    }
+    private void hidePlayerPanel(){
+        if(!panelVisible())return;
+        playerPanel.setVisibility(View.GONE);
+        if(fullscreen!=null)fullscreen.requestFocus();
+        else if(browser!=null)browser.requestFocus();
+    }
+    private void renderPlayerPanel(){
+        if(!panelVisible())return;
+        boolean available=playerPage()&&bookmarks.forVideo(browser.getUrl())!=null;
+        playerPanel.update(playbackState,trackedVideo!=null,available);
+    }
+    private void runPlayerCommand(int action){
+        if(!playerPage())return;
+        String script=PlayerControls.script(action);if(script==null)return;
+        executePlayer(script);
+    }
+    private void executePlayer(String script){
+        if(!playerPage()||script==null)return;
+        WebView current=browser;int g=navigationGeneration;String key=ResumePolicy.key(current.getUrl());
+        current.evaluateJavascript(script,result->{
+            if(destroyed||browser!=current||g!=navigationGeneration||!key.equals(ResumePolicy.key(current.getUrl())))return;
+            if(!"\"ok\"".equals(result))notice(R.string.native_player_unavailable);
+            schedulePlayback(0);
+        });
+    }
+    private void toggleTracking(){
+        if(trackedVideo!=null){stopTracking();renderPlayerPanel();return;}
+        if(activeTitle==null||!playerPage()||playbackState==null||!ResumePolicy.valid(playbackState.position,playbackState.duration)
+            ||!ResumePolicy.key(browser.getUrl()).equals(observedVideo)){
+            notice(R.string.bookmark_unavailable);return;
         }
-        new AlertDialog.Builder(this).setTitle(R.string.native_player)
-            .setItems(R.array.native_playback_actions,(d,index)->{
-                if(index==3){showOfficialEpisodes();return;}
-                if(index==4){setMouseMode(true);return;}
-                if(browser==null||!NavigationPolicy.allowsPlayerPage(browser.getUrl()))return;
-                String command=PlayerControls.script(index);
-                if(command==null)return;
-                WebView current=browser;int g=navigationGeneration;
-                current.evaluateJavascript(command,result->{
-                    if(!destroyed&&webMode&&current==browser&&g==navigationGeneration
-                        &&!"\"ok\"".equals(result))notice(R.string.native_player_unavailable);
-                });
-            }).setNegativeButton(R.string.cancel,null).show();
+        final WebView current=browser;final int g=navigationGeneration;final String key=observedVideo;final int duration=playbackState.duration;
+        new AlertDialog.Builder(this).setTitle(R.string.bookmark_confirm)
+            .setMessage(R.string.bookmark_message).setNegativeButton(R.string.cancel,null)
+            .setPositiveButton(R.string.allow,(d,w)->{
+                if(destroyed||browser!=current||g!=navigationGeneration||playbackState==null||!key.equals(observedVideo)
+                    ||!key.equals(ResumePolicy.key(current.getUrl()))||!ResumePolicy.sameDuration(duration,playbackState.duration))return;
+                trackedVideo=key;trackedDuration=duration;lastSavedPosition=-1;
+                persistPlayback();renderPlayerPanel();schedulePlayback(0);
+            }).show();
+    }
+    private void resumeBookmark(){
+        if(!playerPage()||playbackState==null){notice(R.string.bookmark_unavailable);return;}
+        PlaybackBookmarks.Entry entry=bookmarks.forVideo(browser.getUrl());
+        if(entry==null||!entry.url.equals(observedVideo)||!ResumePolicy.sameDuration(entry.duration,playbackState.duration)){
+            notice(R.string.bookmark_unavailable);return;
+        }
+        final WebView current=browser;final int g=navigationGeneration;
+        new AlertDialog.Builder(this).setTitle(R.string.resume_confirm)
+            .setMessage(getString(R.string.resume_message,ResumePolicy.time(entry.position)))
+            .setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.allow,(d,w)->{
+                if(!destroyed&&browser==current&&g==navigationGeneration&&entry.url.equals(ResumePolicy.key(current.getUrl())))
+                    executePlayer(PlaybackState.resume(entry.position,entry.duration));
+            }).show();
+    }
+    private void stopTracking(){trackedVideo=null;trackedDuration=0;lastSavedPosition=-1;}
+    private void persistPlayback(){
+        if(trackedVideo==null||playbackState==null||activeTitle==null)return;
+        if(!trackedVideo.equals(observedVideo)||!ResumePolicy.sameDuration(trackedDuration,playbackState.duration)){
+            stopTracking();return;
+        }
+        if(playbackState.ended||playbackState.position>=playbackState.duration-20){
+            bookmarks.remove(trackedVideo);stopTracking();return;
+        }
+        if(ResumePolicy.valid(playbackState.position,playbackState.duration)
+            &&(lastSavedPosition<0||Math.abs(playbackState.position-lastSavedPosition)>=5)){
+            bookmarks.save(activeTitle,trackedVideo,playbackState.position,playbackState.duration);
+            lastSavedPosition=playbackState.position;
+        }
+    }
+    private void stopPlaybackPolling(){
+        pollEpoch++;pollInFlight=false;playbackHandler.removeCallbacks(playbackPoll);
+        playbackState=null;observedVideo=null;
+    }
+    private void schedulePlayback(long delay){
+        playbackHandler.removeCallbacks(playbackPoll);
+        if(!destroyed&&resumedActivity&&webMode&&playerPage()&&(panelVisible()||trackedVideo!=null))
+            playbackHandler.postDelayed(playbackPoll,delay);
+    }
+    private void pollPlayback(){
+        if(destroyed||!resumedActivity||!webMode||!playerPage()||(!panelVisible()&&trackedVideo==null))return;
+        if(pollInFlight){schedulePlayback(1000);return;}
+        WebView current=browser;int g=navigationGeneration,epoch=pollEpoch;
+        String key=ResumePolicy.key(current.getUrl());pollInFlight=true;
+        // Recover from a renderer that never returns the evaluateJavascript callback.
+        playbackHandler.postDelayed(()->{
+            if(epoch==pollEpoch&&pollInFlight){pollEpoch++;pollInFlight=false;schedulePlayback(0);}
+        },6000);
+        current.evaluateJavascript(PlaybackState.SCRIPT,raw->{
+            if(epoch!=pollEpoch||destroyed||browser!=current||g!=navigationGeneration)return;
+            pollInFlight=false;
+            if(!key.equals(ResumePolicy.key(current.getUrl()))){stopTracking();playbackState=null;observedVideo=null;renderPlayerPanel();schedulePlayback(1000);return;}
+            playbackState=PlaybackState.parse(raw);observedVideo=key;
+            if(playbackState==null&&trackedVideo!=null)stopTracking();
+            persistPlayback();renderPlayerPanel();schedulePlayback(panelVisible()?1000:5000);
+        });
     }
 
     private Button button(int label, View.OnClickListener action) {
@@ -265,6 +375,7 @@ public final class MainActivity extends Activity {
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 if(view!=browser||destroyed)return;
                 navigationGeneration++;
+                hidePlayerPanel();stopPlaybackPolling();stopTracking();
                 qrActionInFlight=false;
                 if (qrRequested && !TvRoutes.isAccountPage(url)) cancelQr();
                 if(publicSearchQuery!=null&&!PublicLinks.searchPage(url))cancelPublicSearch();
@@ -310,6 +421,7 @@ public final class MainActivity extends Activity {
             }
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 if (view != browser) return false;
+                hidePlayerPanel();stopPlaybackPolling();stopTracking();
                 cancelQr();
                 cancelMediaRequest();
                 exitFullscreen();
@@ -346,6 +458,7 @@ public final class MainActivity extends Activity {
             }
             @Override public void onShowCustomView(View view, CustomViewCallback callback) {
                 if (fullscreen != null) { callback.onCustomViewHidden(); return; }
+                hidePlayerPanel();
                 setMouseMode(false);
                 fullscreen = view;
                 fullscreenCallback = callback;
@@ -426,6 +539,7 @@ public final class MainActivity extends Activity {
         if (resetting || !NavigationPolicy.allows(url)) return;
         enterWeb();
         cancelPublicSearch();
+        hidePlayerPanel();stopPlaybackPolling();stopTracking();
         lastWebUrl=url;
         cancelQr();
         if (browser == null) {
@@ -477,7 +591,7 @@ public final class MainActivity extends Activity {
     private void updateStatus() {
         status.setText(pageState + (failed ? " · " + failure : ""));
         status.setVisibility(failed || qrRequested || "加载中".equals(pageState) ? View.VISIBLE : View.GONE);
-        if (failed) { progress.setVisibility(View.INVISIBLE); cancelQr();cancelPublicSearch(); }
+        if (failed) { progress.setVisibility(View.INVISIBLE); cancelQr();cancelPublicSearch();hidePlayerPanel();stopPlaybackPolling();stopTracking(); }
     }
     private void markFailure(String reason,int message) {
         failed=true;
@@ -565,6 +679,7 @@ public final class MainActivity extends Activity {
 
     private void exitFullscreen() {
         if (fullscreen == null) return;
+        hidePlayerPanel();
         View old = fullscreen;
         WebChromeClient.CustomViewCallback callback = fullscreenCallback;
         fullscreen = null;
@@ -588,8 +703,12 @@ public final class MainActivity extends Activity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
-        if (!mouseMode || cursor == null || browser == null || !hasWindowFocus()) return super.dispatchKeyEvent(event);
         int key = event.getKeyCode();
+        if(hasWindowFocus()&&playerPage()&&!mouseMode&&!panelVisible()&&fullscreen!=null
+            &&(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER)){
+            if(event.getAction()==KeyEvent.ACTION_UP)showPlaybackControls();return true;
+        }
+        if (!mouseMode || cursor == null || browser == null || !hasWindowFocus()) return super.dispatchKeyEvent(event);
         boolean confirm = key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER;
         boolean direction = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN
             || key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT;
@@ -619,6 +738,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (resetting) return;
+        if(panelVisible()){hidePlayerPanel();return;}
         if (!webMode) { if(!nativeTv.back())super.onBackPressed(); return; }
         if (fullscreen != null) { exitFullscreen(); return; }
         cancelPublicSearch();
@@ -642,6 +762,7 @@ public final class MainActivity extends Activity {
             try{createBrowser();}catch(RuntimeException unavailable){disposeBrowser();notice(R.string.webview_error);return;}
         }
         resetting = true;
+        hidePlayerPanel();stopPlaybackPolling();stopTracking();
         cancelQr();
         compatibilityCookies=false;
         cancelMediaRequest();
@@ -662,6 +783,7 @@ public final class MainActivity extends Activity {
     }
 
     private void disposeBrowser() {
+        stopPlaybackPolling();stopTracking();
         if (browser != null) {
             WebView old=browser;
             browser=null;
@@ -677,16 +799,19 @@ public final class MainActivity extends Activity {
         if (cursor != null) { browserFrame.removeView(cursor); cursor = null; }
     }
     @Override protected void onPause() {
+        resumedActivity=false;stopPlaybackPolling();
         if (browser != null) browser.onPause();
         flushCookies();
         super.onPause();
     }
     @Override protected void onResume() {
-        super.onResume();
+        super.onResume();resumedActivity=true;
         if (browser != null) browser.onResume();
+        schedulePlayback(0);
     }
     @Override protected void onDestroy() {
         destroyed = true;
+        playbackHandler.removeCallbacksAndMessages(null);stopPlaybackPolling();stopTracking();
         if(nativeTv!=null)nativeTv.close();
         cancelQr();
         cancelMediaRequest();

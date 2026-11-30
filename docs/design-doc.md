@@ -55,3 +55,6 @@ See [TV UI iteration and retest](tv-ui-iteration.md). Native focus navigation, c
 The owner requested completing the UI before combined testing. See [native UI design and acceptance](native-tv-ui.md). Native browsing and local lists now lead; official WebView handles authorization, playback and full-site search fallback. Native episode data and progress remain open.
 
 The 0.4.0 native UI additionally includes best-effort public search/episode link adapters, with the official page as fallback. See native-tv-ui.md for limitations and consolidated retest.
+
+## Playback and home UI iteration (0.5.0)
+Native fullscreen control overlay, multi-category shelves, and bounded owner-confirmed local bookmarks with explicit resume are implemented. See native-tv-ui.md. Preserve official playback and authorization; no intermediate TV retest requested.
