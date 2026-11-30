@@ -113,7 +113,22 @@ JUnit 报告为 `android/x5/ukoo/build/reports/tests/testDebugUnitTest/index.htm
 
 Mac mini 下载的 `PKG6.7220` 国行固件 ZIP 大小与索尼公布的 1,399,717,895 字节一致，压缩包完整性检查通过。FAT32 / MBR U 盘按照该型号的官方目录布局准备。电视成功挂载 U 盘，并完整读取 1,399,480,202 字节的 `.pkg`。电视端 SHA-256 与下载原件一致（`4d86927115c7b613d32232bab327dcf11f5fed63c58bc98602853ff84bea59e2`）。清理 macOS 自动生成的附属文件后，固件目录内仅有官方 `.pkg`。换口、恢复官方目录并重新插入后，所有者仍未看到升级提示。所有者也报告在官方「系统软件更新」菜单选择在线更新后未见响应。
 
-日志有 USB 挂载及 `MEDIA_MOUNTED` 记录，随后记录 `com.sony.dtv.systemupdate/.service.OtbAgentService` 无法启动，包管理器查询也未能解析该服务。该记录尚不足以判定 USB 更新未触发的根因。复核系统仍为 Android 8.0.0 / API 26 / 构建 665201，APK 安装阻塞依旧。下一次真机验证可以使用所有者手头已经升级至 Android 9 的同款索尼电视，待确认设备及 ADB 授权后从 T01 开始。[索尼中国固件说明](https://service.sony.com.cn/content/casch/download/firm/00000026.html)
+日志有 USB 挂载及 `MEDIA_MOUNTED` 记录，随后记录 `com.sony.dtv.systemupdate/.service.OtbAgentService` 无法启动，包管理器查询也未能解析该服务。该记录尚不足以判定 USB 更新未触发的根因。复核系统仍为 Android 8.0.0 / API 26 / 构建 665201，APK 安装阻塞依旧。随后在所有者手头已升级到 Android 9 的同款电视上复验，结果见下文。[索尼中国固件说明](https://service.sony.com.cn/content/casch/download/firm/00000026.html)
+
+### Android 9 同款索尼复验
+
+所有者提供另一台同批购入的索尼电视用于复验。该机 ADB 系统型号为 `BRAVIA 4K GB`，产品标识 `BRAVIA_ATV2_CN`，系统默认语言地区 `zh-CN`。经 ADB 确认 Android 9 / API 28 / 构建 672201，安全补丁 2022-01-05。当前有效 WebView 为 `com.google.android.webview` 66.0.3359.158。
+
+安装前核对 APK SHA-256 与 Gate B 一致。`adb install -r` 成功，`cmd package resolve-activity` 解析到 `com.ukoo.tv/.MainActivity` 的 Leanback 入口。以该入口启动后 `am start -W` 返回 `Status: ok`，活动进入 resumed 状态。随后读取包管理器确认实际安装版本为 0.2.0（versionCode 2），应用拥有 INTERNET 权限，系统 crash 缓冲区中未见该应用条目。
+
+| ID | 结果 | Android 9 设备实测 |
+|---|---|---|
+| T01 | **PASS** | 安装成功，经 Leanback 启动 Intent 打开应用。进程及前台 Activity 正常。 |
+| T02 | **PASS**（首页） / **NOT RUN**（无效证书） | 官方优酷首页在 WebView 中显示，状态为「页面已加载」，可访问性树可见优酷品牌。已验证仓库导航策略单测，真机未主动制造无效证书。 |
+| T03 | **PASS**（工具条操作） / **NOT RUN**（网页内点击） | ADB 发送方向键与确认键，工具条焦点移动到遥控鼠标、可进入鼠标模式，Back 返回首页按钮，重试后首页再次加载。网页内点击及完整遥控交互待确认。 |
+| T04 | **NOT RUN** | 等待所有者调试免费播放及实际音画和控制。 |
+| T05–T07 | **BLOCKED** | 等待免费播放通过。官方登录、会话持久化与已授权 VIP 播放均未验证。 |
+| T08–T12 | **NOT RUN** | 待完成基线播放与账号阶段，随后按 [交接清单](next-step.md#4-test--sony-real-device-installation) 补测。 |
 
 ## 未解决问题与下一阶段建议
 
