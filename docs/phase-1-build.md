@@ -22,10 +22,13 @@ For newer wireless debugging use adb pair with the pairing endpoint and then adb
 
 Use remote directional keys and OK. The toolbar offers Home, cursor mode, and clear login. Cursor mode maps explicit remote input to pointer movement/click; Back leaves it. Back exits fullscreen, restores toolbar focus or navigates back. The site controls available playback and may reject WebView or this device. Do not try a real account until security/build/launch checks pass.
 
-## Acceptance record (not yet executed)
-- [ ] JDK/SDK build and unit tests on a configured machine.
-- [ ] Inspect APK merged manifest: only INTERNET permission requested directly, no legacy components, cleartext disabled, backup disabled.
-- [ ] Install and launch on Sony Android 9+; verify D-pad, pointer, Back, fullscreen handling and network error.
-- [ ] Check HTTPS navigation and rejection of untrusted top-level redirects.
-- [ ] Confirm no remote resource updater, app-operated server or legacy LAN listener.
-- [ ] Phase 2: test official QR login, cookies across restart, logout/reset, entitled content, audio and resolution. Third-party cookies disabled and top-level navigation restricted to Youku domains in Phase 1; official cross-origin login flow may require a narrowly reviewed change. No VIP guarantee.
+## Acceptance record
+
+- [x] JDK/SDK build and unit tests on the Mac mini.
+- [x] Inspect APK and merged manifest for the INTERNET permission, TV entry, cleartext and backup settings, and absence of legacy update and LAN components.
+- [x] Install and launch on Sony Android 9 and verify basic D-pad, pointer, Back, retry, and fullscreen operation.
+- [x] Load the official HTTPS home page and run the navigation policy unit tests.
+- [ ] Verify the invalid-certificate and network error cases on the post-UI build.
+- [ ] Run the [Phase 2 retest](phase-2-device-test.md#sony-retest-checklist) after the TV UI update.
+
+See the [test report](test-report.md) for results on both Sony televisions.

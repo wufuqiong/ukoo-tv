@@ -2,7 +2,7 @@
 
 ## 0. Scope and current baseline
 
-This is the handoff for the next coding agent or local developer. Complete environment setup, build, and real-device testing for Phase 1 + Phase 2 together. Do not start Phase 3 UI redesign until the playback feasibility gate is resolved.
+This handoff records the Phase 1 and Phase 2 baseline and the owner's retest plan. The owner confirmed basic operation and free playback on Sony Android 9. The current experience is close to the Youku website. The next development task is to scope the TV UI update, then run the detailed device checks on the updated build.
 
 - Repository: https://github.com/wufuqiong/ukoo-tv
 - Branch: main; baseline before this handoff: b34fee6abe587ff1eb1d9cc6715ad147590b6469.
@@ -13,7 +13,7 @@ This is the handoff for the next coding agent or local developer. Complete envir
 - Platform is Android TV / Google TV (Sony), not Apple tvOS. On a Mac use Android SDK + Gradle + ADB; Xcode itself cannot build Android APKs. A coding agent can execute these commands in the local terminal.
 - Design: [design-doc.md](design-doc.md); build: [phase-1-build.md](phase-1-build.md); functional test: [phase-2-device-test.md](phase-2-device-test.md).
 
-Phase 1 and 2 source changes are committed; APK build, actual device compatibility, account login and authorized playback remain unverified. Existing phase-2-device-test.md records prior independent Java policy checks, not a full Gradle or Android runtime test. Re-run all tests from a fresh checkout; record actual command output and do not infer passing results from source or CI configuration.
+Gate E and Gate B passed on the Mac mini. The APK installed and launched on the Sony Android 9 TV. The official home page, basic remote controls, and free playback passed. The Android 8 TV rejected installation because it is below the minimum SDK. The current TV UI has no QR entry the owner could find. Official sign-in, session retention, entitled VIP playback, the invalid-certificate case, and T08–T12 carry over to the post-UI retest. See [test-report.md](test-report.md). Record actual results for each new build.
 
 ## 1. Non-negotiable constraints
 
@@ -21,7 +21,7 @@ Phase 1 and 2 source changes are committed; APK build, actual device compatibili
 - Use official Youku website, official account login and official player. Only play content authorized for the actual account and device. Ordinary VIP is not a guarantee of TV playback. No device identity spoofing for entitlement changes, DRM bypass, token extraction or third-party streams.
 - Preserve HTTPS validation, navigation restrictions, no broad JavaScript bridge, no remote executable resource updater, no LAN control server, no third-party app-operated service. Do not add permissions, allowlist entries or relax security just to make a test pass.
 - Do not access or record the user's password, cookie values, QR codes, full authentication URLs, stream URLs or DRM data. Owner performs real account login on TV. Sanitize diagnostic records; do not commit local.properties, keystores, APKs, credentials or raw logs.
-- No full UI redesign, X5 migration, new platform integration, major dependency upgrades or changes to package identity/signing unless evidence requires a separately reviewed decision. Keep build fixes small and commit them to main with clear messages. Review working tree first and preserve existing user changes.
+- Scope the TV UI update as its own task. Treat X5 migration, new platform integration, major dependency upgrades, and changes to package identity or signing as separate decisions. Keep build fixes small and commit them to main with clear messages. Review the working tree first and preserve existing user changes.
 
 ## 2. ENV-SETUP — macOS workstation
 
@@ -109,7 +109,7 @@ adb -s SERIAL shell am start -n com.ukoo.tv/.MainActivity
 
 Run from android/x5. Do not assume a particular port or expose ADB to the internet. If the TV cannot connect, owner can sideload APK from a trusted USB file manager where allowed. If signature mismatch, preserve existing data and signing key; do not uninstall or clear data without owner approval. Turn off ADB debugging after testing.
 
-### Test matrix (all initially NOT RUN)
+### Test matrix for the post-UI build
 
 | ID | Priority | Scenario | Expected |
 |---|---|---|---|
@@ -117,7 +117,7 @@ Run from android/x5. Do not assume a particular port or expose ADB to the intern
 | T02 | P0 | Home page, HTTPS | Authentic official page loads; invalid certs rejected |
 | T03 | P0 | D-pad, OK, cursor, Back, retry | Basic navigation usable without companion app |
 | T04 | P0 | Official free video | Playback starts, audio/video present; pause, seek, fullscreen, Back |
-| T05 | P0 | Account entry / official QR login | Owner authenticates using official UI; no credential capture |
+| T05 | P0 | Account entry / official QR login | Remote-accessible QR entry and successful sign-in through official Youku UI |
 | T06 | P0 | Exit/relaunch/reboot | Official session retained if server permits |
 | T07 | P0 | Authorized VIP title | Playback only if account and actual device are entitled; distinguish authorization denial from engine failure |
 | T08 | P1 | Quality menu and diagnostics | Official quality selection; decoded resolution recorded where HTML video observable |
@@ -141,7 +141,7 @@ Review logs locally; remove any personal information and secrets before saving o
 - Login failure: try official account/home page login; check whether site presents QR. Only if necessary, explicitly enable the existing session-only third-party-cookie compatibility setting and retry. If official auth needs an additional origin or popup, document the exact sanitized origin and reason; review narrowly scoped change and regression tests before implementation. No broad allowlist or generic JS bridge.
 - Free video fails: distinguish official unsupported-browser notice, network, protected-media permission, decoder, iframe visibility and player error. Evaluate system WebView capabilities first; propose a separate safe X5 experiment only when justified.
 - Free video works but VIP fails: check official account state, title, region, device entitlement and DRM error. If provider denies access, report service limitation; no circumvention.
-- If all P0 gates pass: proceed to Phase 3 planning after owner confirms acceptable experience. If any critical P0 fails or is blocked, stop major feature work and deliver diagnosis plus concrete next steps.
+- The owner has deferred detailed tests until the TV UI update. Use the verified Android 9 baseline to scope that work. On the updated build, record any P0 failures or blockers with the diagnosis and next step.
 
 ## 6. Deliverables / acceptance record
 
@@ -153,8 +153,8 @@ Create docs/test-report.md after execution (no invented results). Include:
 - Separate outcomes for free playback, official login, persistence and entitled VIP playback.
 - Open issues, owner actions still needed, and recommendation for Phase 3 or compatibility investigation.
 
-Phase 1 accepted only after Gate E/B plus installation and baseline security/launch checks on Sony TV. Phase 2 accepted only after actual official login and session persistence, permitted playback and controls are verified on device, or explicitly recorded as blocked by provider/device with an agreed revised scope. No claim of successful VIP playback without owner-confirmed evidence.
+Report the current baseline and the post-UI results separately. Full Phase 2 acceptance requires on-device verification of official sign-in, session retention, and authorized playback and controls, or a separately agreed scope for any provider or device limitation. Report VIP playback as passed only with owner-confirmed evidence.
 
 ## 7. Instructions for the next agent
 
-Read this file and the design documents first. Inspect the current repository; start with environment checks, then build and run unit tests. Fix only concrete blockers and commit fixes with test evidence. Once the APK is ready, give the owner its path and install instructions, then coordinate real Sony TV checks. If physical device access is unavailable, finish local build and tests, mark device checks NOT RUN/BLOCKED, and hand over the checklist. Do not mark Phase 1/2 accepted or start Phase 3 prematurely.
+Read this file, the design document, and the current test report first. Confirm the TV UI scope with the owner before implementation. For the updated build, verify the environment, build and run unit tests, inspect the APK, and then run the Sony TV checks in order. Ask the owner to operate official sign-in. Record unavailable checks as NOT RUN or BLOCKED and commit the results to main.

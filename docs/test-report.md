@@ -3,7 +3,7 @@
 - 日期：2026-11-30（UTC+8）
 - 测试源码：`763d11086e03f46ba16f2cbd7bff25d34eebc3a8`，分支 `main`
 - 初始基线：`394f61d92976de369680caeda3de8fe2278b0b04`
-- Gate E 与 Gate B：**PASS**。设备验收结果见下文。
+- Gate E 与 Gate B：**PASS**。Android 9 索尼电视基础功能已验证，详细功能验收安排在 TV UI 更新后。
 
 ## ENV-SETUP
 
@@ -107,7 +107,7 @@ JUnit 报告为 `android/x5/ukoo/build/reports/tests/testDebugUnitTest/index.htm
 - **会话持久化**：未执行，T06 阻塞。
 - **已授权 VIP 播放**：未执行，T07 阻塞。账号和设备的授权状态待验证。
 
-**验收结论：** Phase 1 的环境、构建和静态检查通过，索尼实际安装失败。Phase 2 的设备验证阻塞。两个阶段均未完成真机验收。未执行模拟器测试。
+**本机结论：** 环境、构建和静态检查通过。这台 Android 8 电视的安装及后续验证阻塞。未执行模拟器测试。
 
 ### 官方固件复验准备
 
@@ -130,11 +130,14 @@ Mac mini 下载的 `PKG6.7220` 国行固件 ZIP 大小与索尼公布的 1,399,7
 | T05 | **BLOCKED** | 所有者报告当前电视 UI 中没有找到扫码登录入口。扫码是否由优酷官方页面在该设备提供仍待核对，未验证登录成功。 |
 | T06 | **NOT RUN** | 等待登录通过后验证退出重开及重启后的会话。 |
 | T07 | **NOT RUN** | 等待登录通过后验证明确获授权的 VIP 内容。 |
-| T08–T12 | **NOT RUN** | 待完成基线播放与账号阶段，随后按 [交接清单](next-step.md#4-test--sony-real-device-installation) 补测。 |
+| T08–T12 | **NOT RUN** | 清晰度和诊断、断网恢复、长时间播放、清除登录及登录兼容模式留待 UI 更新后的真机复验。 |
+
+### 本轮结论与复验安排
+
+所有者确认基础功能达到本轮验证目标，并反馈当前体验与网页端优酷差别不大。先完成电视端 UI 更新，再在索尼真机上复验安装、遥控器导航和免费播放，并补测无效证书、官方扫码登录、会话保留、已授权 VIP 播放及 T08–T12。扫码登录仍为 T05 阻塞项，完整 Phase 2 验收待复验。本次交接记录 UI 更新的测试顺序，UI 开发另行开展。
 
 ## 未解决问题与下一阶段建议
 
 1. 索尼中国的 `PKG6.7220.****CNA` 升级名单已确认包含 `KD-55X7000D`。所有者提供的同批购入参考电视画面显示 Android 9、内部构建 672201。按官方 USB 流程升级待测电视后，重新读取其 API 和 WebView 再从 T01 复验。[索尼中国 KD-55X7000D 固件升级](https://service.sony.com.cn/content/casch/download/firm/00000026.html)
-2. 系统 WebView 当前为 61.0.3163.98。升级或换用符合 API 28+ 的索尼电视后，重新采集 WebView 版本，检查设备支持的 WebView 更新，再按 T02–T04 验证优酷页面和免费播放。若原电视无法升级且仍为目标设备，另行评估 Android 8 和官方 WebView 的兼容性。
-3. 按 [设计文档](design-doc.md#qr-sign-in-acceptance-on-sony-tv) 复验电视端扫码入口和优酷官方流程。T05 通过后再检查会话持久化和已授权的 VIP 内容。完成测试后，在电视上关闭 ADB 调试。
-4. Phase 3 等待 P0 真机结果及所有者确认体验后再规划。
+2. 后续真机复验使用已验证基础功能的 Android 9 索尼电视，其 WebView 为 66.0.3359.158。原 Android 8 电视的安装及固件更新问题按上文记录。
+3. UI 更新后，按 [设计文档](design-doc.md#qr-sign-in-acceptance-on-sony-tv) 和 [交接清单](next-step.md#4-test--sony-real-device-installation) 复验。T05 通过后检查会话持久化和已授权 VIP 内容。完成测试后，在电视上关闭 ADB 调试。

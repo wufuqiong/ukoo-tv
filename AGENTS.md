@@ -4,4 +4,4 @@
 - 接手时读完 `docs/next-step.md`、`docs/design-doc.md`、`docs/phase-1-build.md` 和 `docs/phase-2-device-test.md`。按 ENV-SETUP、BUILD、TEST 的顺序执行，实际结果记录在 `docs/test-report.md`。
 - 从 `android/x5` 运行 Gradle Wrapper，构建模块为 `:ukoo`。使用 JDK 17、Android SDK Platform 34、Build Tools 34.0.0 和 Platform Tools。在该机设置 `JAVA_HOME=$HOME/Library/Java/JavaVirtualMachines/amazon-corretto-17.jdk/Contents/Home`、`ANDROID_HOME=$HOME/Library/Android/sdk`，并把 `$JAVA_HOME/bin`、`$ANDROID_HOME/platform-tools` 和 `$ANDROID_HOME/cmdline-tools/latest/bin` 加入 `PATH`。
 - 只在索尼 Android TV / Google TV 真机上做设备验收。APK 通过构建及安全基线检查后再安装。由电视所有者操作官方账号登录。可播放内容由优酷根据实际账号和设备授权。
-- 以构建或实测结果为依据做最小修复。待播放可行性确认且所有者认可后，再规划 Phase 3。不要提交 APK、本地 SDK 配置、签名密钥或含敏感信息的日志。
+- 以构建或实测结果为依据做最小修复。Android 9 索尼电视已验证基础播放。与所有者单独确认 TV UI 更新范围，更新后再按 `docs/next-step.md` 补测。不要提交 APK、本地 SDK 配置、签名密钥或含敏感信息的日志。

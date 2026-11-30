@@ -37,7 +37,7 @@ Untrusted web pages, compromised network, stale browser engine, remote script up
 - Phase 1 is not considered fully accepted until the APK compiles and runs on the actual TV. Login and playback compatibility belong to Phase 2. No claim of successful VIP playback without evidence.
 
 ## Open decisions
-Sony model, Android version, WebView implementation and actual Youku browser compatibility unknown. Initial min SDK 28 (Android 9), compile/target 34, Java 17; use debug signing for private sideload, release signing later. UI redesign deferred until playback feasibility is proven.
+Android 9 Sony installation, remote navigation, and official free playback have been verified. The owner found the current experience close to the Youku website and chose to run detailed device tests after the TV UI update. Official QR sign-in, session retention, and entitled playback remain open. The initial platform baseline is min SDK 28 (Android 9), compile and target SDK 34, and Java 17, with debug signing for private sideload and release signing to be decided later. See the [test report](test-report.md).
 
 ## Phase 2 implementation update (0.2.0)
 See [Phase 2 device test](phase-2-device-test.md). System WebView remains the baseline. The build includes an account entry, optional session-only third-party cookies, explicit standard protected-media permission, local diagnostics, retry, and renderer recovery. The dedicated QR sign-in requirement is pending verification on Sony TV. See the [test report](test-report.md) for device results.
