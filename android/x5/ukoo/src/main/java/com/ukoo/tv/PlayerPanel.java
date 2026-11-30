@@ -45,6 +45,10 @@ final class PlayerPanel extends LinearLayout {
         LayoutParams lp=new LayoutParams(0,dp(46),1);lp.setMargins(dp(4),dp(2),dp(4),dp(2));row.addView(b,lp);
         b.setOnClickListener(v->action.run());return b;
     }
+    boolean containsFocusView(View view){
+        View current=view;while(current!=null){if(current==this)return true;android.view.ViewParent parent=current.getParent();current=parent instanceof View?(View)parent:null;}return false;
+    }
+    void requestControlFocus(){toggle.requestFocus();}
     @Override public View focusSearch(View focused,int direction){
         View candidate=super.focusSearch(focused,direction);
         if(candidate==null)return focused;

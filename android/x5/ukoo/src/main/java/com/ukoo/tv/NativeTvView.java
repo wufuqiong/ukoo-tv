@@ -123,6 +123,7 @@ final class NativeTvView extends LinearLayout {
     }
     private void begin(int tab){
         generation++;source.cancelQueued();loading=false;detail=false;selectedTab=tab;
+        detailOrigin=null;lastFocus=null;
         detailGeneration++;detailScroll.setVisibility(GONE);detailBody.removeAllViews();scroll.setVisibility(VISIBLE);
         removeCallbacks(posterRefresh);posterBindings.clear();
         body.removeAllViews();detailPlaybackLabel=null;playbackLabels.clear();cards.clear();loadMoreButton=null;scroll.scrollTo(0,0);
@@ -258,11 +259,10 @@ final class NativeTvView extends LinearLayout {
     private void refreshVisiblePosters(){
         if(closed||detail||!isShown()||scroll.getHeight()==0)return;
         android.graphics.Rect viewport=new android.graphics.Rect();if(!scroll.getGlobalVisibleRect(viewport))return;
-        viewport.inset(0,-dp(100));long now=android.os.SystemClock.elapsedRealtime();
+        long now=android.os.SystemClock.elapsedRealtime();
         for(PosterBinding binding:posterBindings){
-            int[] xy=new int[2];binding.image.getLocationOnScreen(xy);
-            android.graphics.Rect area=new android.graphics.Rect(xy[0],xy[1],xy[0]+binding.image.getWidth(),xy[1]+binding.image.getHeight());
-            boolean visible=android.graphics.Rect.intersects(area,viewport)&&binding.image.isShown()&&binding.image.getHeight()>0;
+            android.graphics.Rect area=new android.graphics.Rect();
+            boolean visible=binding.image.getGlobalVisibleRect(area)&&android.graphics.Rect.intersects(area,viewport)&&binding.image.isShown();
             if(!visible){if(binding.loaded){binding.image.setImageDrawable(null);binding.loaded=false;}continue;}
             if(binding.loaded||binding.pending||now<binding.retryAt)continue;
             binding.pending=true;final int g=generation;
@@ -308,6 +308,7 @@ final class NativeTvView extends LinearLayout {
             android.view.inputmethod.InputMethodManager ime=(android.view.inputmethod.InputMethodManager)getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
             if(ime!=null)ime.hideSoftInputFromWindow(input.getWindowToken(),0);
             begin(2);search();tabs[2].requestFocus();
+            if(TvRoutes.search(query)!=null)host.searchWeb(query);
         };
         Button go=button("搜索",submit);row.addView(go,new LayoutParams(dp(100),dp(48)));
         input.setOnEditorActionListener((v,id,event)->{if(id==EditorInfo.IME_ACTION_SEARCH){submit.run();return true;}return false;});

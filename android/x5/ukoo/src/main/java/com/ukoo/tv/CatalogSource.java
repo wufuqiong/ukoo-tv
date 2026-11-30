@@ -33,7 +33,7 @@ final class CatalogSource {
     private final ThreadPoolExecutor data=pool(1,2);
     private final ThreadPoolExecutor pictures=pool(3,200);
     private static ThreadPoolExecutor pool(int threads,int limit){
-        return new ThreadPoolExecutor(threads,threads,0L,TimeUnit.MILLISECONDS,new LinkedBlockingQueue<>(limit),new ThreadPoolExecutor.DiscardOldestPolicy());
+        return new ThreadPoolExecutor(threads,threads,0L,TimeUnit.MILLISECONDS,new LinkedBlockingQueue<>(limit),new ThreadPoolExecutor.AbortPolicy());
     }
     // A newly selected screen does not wait for old queued pages/posters.
     void cancelQueued(){data.getQueue().clear();pictures.getQueue().clear();}
@@ -46,7 +46,7 @@ final class CatalogSource {
         if(closed)return;
         String cacheKey=category+":"+page;PageEntry hit=pages.get(cacheKey);
         if(hit!=null&&android.os.SystemClock.elapsedRealtime()-hit.saved<PAGE_TTL){ui.post(()->{if(!closed)cb.done(new ArrayList<>(hit.items),false);});return;}
-        data.execute(()->{
+        try{data.execute(()->{
             List<TitleItem> result=new ArrayList<>();boolean failed=false;
             try{
                 String url=CatalogPolicy.endpoint(category,page);
@@ -64,14 +64,14 @@ final class CatalogSource {
             }catch(Exception error){failed=true;}
             List<TitleItem> out=result;boolean error=failed;
             ui.post(()->{if(closed)return;if(!error){pages.put(cacheKey,new PageEntry(out));while(pages.size()>18)pages.remove(pages.keySet().iterator().next());}cb.done(out,error);});
-        });
+        });}catch(java.util.concurrent.RejectedExecutionException busy){ui.post(()->{if(!closed)cb.done(new ArrayList<>(),true);});}
     }
     void poster(String url,ImageResult cb){
         if(closed)return;
         String safe=CatalogPolicy.image(url);if(safe==null){cb.done(null);return;}
         Bitmap cached=images.get(safe);
         if(cached!=null){cb.done(cached);return;}
-        pictures.execute(()->{
+        try{pictures.execute(()->{
             Bitmap image=null;
             try{
                 byte[] bytes=disk.read(safe);boolean downloaded=bytes==null;
@@ -79,24 +79,25 @@ final class CatalogSource {
                 BitmapFactory.Options options=new BitmapFactory.Options();
                 options.inJustDecodeBounds=true;
                 BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);
-                if(options.outWidth<=0||options.outHeight<=0||options.outWidth>8192||options.outHeight>8192)throw new java.io.IOException("invalid poster");
+                if(options.outWidth<=0||options.outHeight<=0||options.outWidth>8192||options.outHeight>8192){if(!downloaded)disk.remove(safe);throw new java.io.IOException("invalid poster");}
                 int sample=1;
                 while(Math.max(options.outWidth,options.outHeight)/sample>480)sample*=2;
                 options.inJustDecodeBounds=false;options.inSampleSize=sample;
                 image=BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);
-                if(image!=null&&!closed){images.put(safe,image);if(downloaded)disk.write(safe,bytes);}
+                if(image!=null&&!closed){images.put(safe,image);if(downloaded)disk.write(safe,bytes);}else if(!downloaded&&image==null)disk.remove(safe);
             }catch(Exception ignored){}
             Bitmap out=image;
             ui.post(()->{if(!closed)cb.done(out);});
-        });
+        });}catch(java.util.concurrent.RejectedExecutionException busy){ui.post(()->{if(!closed)cb.done(null);});}
     }
     private static byte[] read(String address,int limit,String accept)throws Exception{
+        long start=android.os.SystemClock.elapsedRealtime();
         HttpsURLConnection connection=(HttpsURLConnection)new URL(address).openConnection();
         connection.setInstanceFollowRedirects(false);
         connection.setConnectTimeout(8000);connection.setReadTimeout(10000);
         connection.setUseCaches(false);
         connection.setRequestProperty("Accept",accept);
-        connection.setRequestProperty("User-Agent","UkooTV/0.6.0");
+        connection.setRequestProperty("User-Agent","UkooTV/0.6.1");
         try{
             if(connection.getResponseCode()!=200)throw new java.io.IOException("HTTP response");
             int length=connection.getContentLength();
@@ -104,7 +105,7 @@ final class CatalogSource {
             try(InputStream in=connection.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 byte[] buffer=new byte[8192];int n,total=0;
                 while((n=in.read(buffer))!=-1){
-                    total+=n;if(total>limit)throw new java.io.IOException("response too large");
+                    total+=n;if(total>limit||android.os.SystemClock.elapsedRealtime()-start>25000)throw new java.io.IOException("response limit");
                     out.write(buffer,0,n);
                 }
                 return out.toByteArray();

@@ -34,6 +34,7 @@ final class PosterDiskCache {
             }
         }catch(Exception ignored){return null;}
     }
+    synchronized void remove(String url){try{file(url).delete();}catch(Exception ignored){}}
     synchronized void write(String url,byte[] bytes){
         if(bytes==null||bytes.length==0||bytes.length>MAX_ENTRY)return;
         File temp=null;

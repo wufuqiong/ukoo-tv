@@ -49,6 +49,12 @@ final class PublicLinks {
         }catch(Exception ignored){}
         return new ArrayList<>(result.values());
     }
+    static boolean matchesSearch(String url,String query){
+        if(!searchPage(url))return false;
+        String expected=TvRoutes.search(query);if(expected==null)return false;
+        try{return new java.net.URI(expected).getPath().equals(new java.net.URI(url).getPath());}
+        catch(Exception e){return false;}
+    }
     static boolean searchPage(String url){
         if(!NavigationPolicy.allows(url))return false;
         try{

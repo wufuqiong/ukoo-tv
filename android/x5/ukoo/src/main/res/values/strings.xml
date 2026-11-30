@@ -4,7 +4,7 @@
     <string name="cursor">遥控鼠标</string>
     <string name="reset">清除登录</string>
     <string name="reset_title">清除本地登录状态？</string>
-    <string name="reset_message">将清除本应用的网页 Cookie、缓存和站点存储。之后可能需要重新登录。</string>
+    <string name="reset_message">清除本应用网页 Cookie、缓存和站点存储，保留本地收藏及播放进度。如仍需彻底清理，请使用电视系统的清除应用数据。</string>
     <string name="cancel">取消</string>
     <string name="confirm">清除</string>
     <string name="blocked">已阻止非受信任的页面跳转</string>

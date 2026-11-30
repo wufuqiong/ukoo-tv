@@ -14,7 +14,7 @@ import java.util.List;
 /** Grid retains provider order and labels, never synthesizes missing episodes. */
 final class EpisodePicker {
     interface Select {void accept(TitleItem item);}
-    static void show(Context c,List<TitleItem> items,String current,Select select){
+    static AlertDialog show(Context c,List<TitleItem> items,String current,Select select){
         int cols=Math.max(3,Math.min(8,c.getResources().getConfiguration().screenWidthDp/120));
         ScrollView scroll=new ScrollView(c);
         LinearLayout body=new LinearLayout(c);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(c,16),dp(c,8),dp(c,16),dp(c,8));
@@ -33,7 +33,7 @@ final class EpisodePicker {
             if(focus==null||selected)focus=button;
             if(i==items.size()-1)for(int j=i%cols+1;j<cols;j++)row.addView(new View(c),new LinearLayout.LayoutParams(0,1,1));
         }
-        Button target=focus;dialog.setOnShowListener(d->{if(dialog.getWindow()!=null)dialog.getWindow().setLayout((int)(c.getResources().getDisplayMetrics().widthPixels*0.84f),-2);if(target!=null)target.requestFocus();});dialog.show();
+        Button target=focus;dialog.setOnShowListener(d->{if(dialog.getWindow()!=null)dialog.getWindow().setLayout((int)(c.getResources().getDisplayMetrics().widthPixels*0.84f),-2);if(target!=null)target.requestFocus();});dialog.show();return dialog;
     }
     private static int dp(Context c,int n){return (int)(n*c.getResources().getDisplayMetrics().density+0.5f);}
     private static GradientDrawable shape(Context c,int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(c,7));d.setStroke(dp(c,2),stroke);return d;}
