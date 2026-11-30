@@ -38,3 +38,12 @@ A full-site search opens the official search website in the existing visible Web
 
 ### Interaction review
 Each playback poll now has an independent generation so a previous timeout cannot cancel a newer request. Polling and tracking stop on backgrounding. The official player action releases fullscreen direction/OK keys to the provider; Menu/Info can reopen native controls, or Back exits fullscreen. Native seek is constrained to one identifiable video and the actual seekable range. Detached detail views are no longer retained by playback label callbacks. These are source-level changes; actual overlay layering, focus and official video compatibility need device testing.
+
+### Executed verification for 0.5.0
+Independent javac UTF-8 harness compiled three byte-for-byte reconstructed pure-Java sources, with verified Git blob hashes: CatalogPolicy.java `3240e180744f3eafe026b0bff66f4dded0efbc0e`, ResumePolicy.java `d11c959cc7eb05ebfbb96b6676798971219ebb4f`, TvLayout.java `fa83db93be7ab86a17e50037097149fff9dabea4`. All 18 assertions passed (canonical episode identity, invalid origin/URL, valid progress bounds, duration match, time display, 3/6/7-column layout, poster limits). This is not a Gradle/JUnit run or Android UI test. No SDK or Mac mini connectivity in current execution environment. Do not treat the previous 0.2.0 device pass as a 0.5.0 pass.
+
+### Consolidated additional UI checks (NOT RUN)
+- Home: each shelf independently loads or shows a usable fallback; navigate to more and return; verify 1080p/4K safe margins and poster focus.
+- Player: enter official full screen, open native controls with Up/Down/OK, Back hides; official player action releases direction/OK; Menu/Info or Back recovery. Verify focus across overlay, episode list, permission dialogs and playback return; no orphan sound after leaving.
+- Progress: owner confirms main content and starts recording; verify periodic local save, same title and exact episode, stop on navigation/background/media mismatch, clear progress independently. Relaunch and open saved episode; explicit Restore after main content loads; check duration/seekable restrictions, short or iframe media fallback and no automatic seek during ad/login. Verify completed entry is removed; verify no sensitive query values persisted.
+- Re-run prior native search/category/QR, session and authorized playback checklist. Full build, lint and Sony test remain pending until owner requests consolidated acceptance.

@@ -158,3 +158,6 @@ Report the current baseline and the post-UI results separately. Full Phase 2 acc
 ## 7. Instructions for the next agent
 
 Read this file, the design document, and the current test report first. Review native-tv-ui.md for the current native screens, known gaps and consolidated acceptance plan. Do not request piecemeal real-device tests. For the updated build, verify the environment, build and run unit tests, inspect the APK, and then run the Sony TV checks in order. Ask the owner to operate official sign-in. Record unavailable checks as NOT RUN or BLOCKED and commit the results to main.
+
+## 0.5.0 consolidated UI retest
+Read the final sections of native-tv-ui.md for the playback overlay, bookmark, multi-category shelf, remote fallback and focus acceptance cases. Build once after UI review; do not request incremental APK installs. 18 independent pure Java assertions passed, full Android build and all 0.5.0 device checks remain NOT RUN. Use the existing Mac mini toolchain and signing key; preserve the prior baseline report and append new results by tested commit. No emulator.
