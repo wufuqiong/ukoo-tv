@@ -7,3 +7,5 @@
 - 以构建或实测结果为依据做最小修复。Android 9 索尼电视已验证基础播放。与所有者单独确认 TV UI 更新范围，更新后再按 `docs/next-step.md` 补测。不要提交 APK、本地 SDK 配置、签名密钥或含敏感信息的日志。
 
 - 所有者要求电视 UI 优化完成后统一真机测试；当前 UI 版本 0.6.1，见 docs/native-tv-ui.md。不要要求逐个小版本安装测试。保留原系统 WebView 播放和安全边界。
+
+- 0.6.1 Final Review 已完成，先阅读 docs/final-review.md；下一步在既有 Mac mini 上执行完整 Gradle 单测、APK 编译、Lint、APK 安全检查和统一真机验收。只修复实测或构建发现的问题，不提前扩展功能。36 项独立 Java 断言和 6 项 JS guard 场景通过，不代表 Android 构建通过。

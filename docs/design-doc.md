@@ -61,3 +61,6 @@ Native fullscreen control overlay, multi-category shelves, and bounded owner-con
 
 ## 0.6.0 interaction and performance iteration
 Compact player overlay, native episode grid and speed controls, one-shot opt-in next, bounded public metadata/poster caches and viewport poster loading. Official quality/subtitle and fallback remain with provider; no native quality API. See native-tv-ui.md for consolidated verification.
+
+## Final source review (0.6.1)
+See [final-review.md](final-review.md) for current review findings and acceptance gate. Exact episode-bound script commands, stale callback guards, safer episode/title identity, direct search, background player teardown, scoped remote focus and cache failure handling. The next stage is consolidated build/lint/device acceptance, not new features.

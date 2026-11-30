@@ -2,18 +2,18 @@
 
 ## 0. Scope and current baseline
 
-This handoff records the Phase 1 and Phase 2 baseline and the owner's retest plan. The owner confirmed basic operation and free playback on Sony Android 9. The current experience is close to the Youku website. The owner requested completing the native TV UI before combined retest. The 0.5.0 native UI and playback iteration supersedes the browser-first 0.3.0 layout. Read [native-tv-ui.md](native-tv-ui.md); build and retest only after reviewing remaining UI gaps with the owner.
+This handoff records the Phase 1 and Phase 2 baseline and the owner's retest plan. The owner confirmed basic operation and free playback on Sony Android 9. The current experience is close to the Youku website. The owner requested completing the native TV UI before combined retest. The 0.6.1 final source review supersedes earlier UI iterations. Read [final-review.md](final-review.md) first for fixed issues, remaining risks and the consolidated build/test gate. The next task is build/lint and one real-device acceptance pass, not additional feature development.
 
 - Repository: https://github.com/wufuqiong/ukoo-tv
 - Branch: main; prior verified build baseline: 763d11086e03f46ba16f2cbd7bff25d34eebc3a8; UI iteration starts from 7c3bed80e0c3f6ed6253f9b90ba51211586786e8.
 - Upstream: VonChange/utao, 99c413ae3e5c5245ac714c32eb5d5c90ab63199b; retain GPL-3.0 and attribution.
-- Version: 0.6.0 (versionCode 6); application ID com.ukoo.tv.
+- Version: 0.6.1 (versionCode 7); application ID com.ukoo.tv.
 - Build root: android/x5; ONLY Gradle module :ukoo is included. The old :app and web/tv-web are upstream reference sources, not shipped in the new APK.
 - Java 17, Gradle wrapper 8.7, AGP 8.6.0, min SDK 28 (Android 9), compile/target SDK 34.
 - Platform is Android TV / Google TV (Sony), not Apple tvOS. On a Mac use Android SDK + Gradle + ADB; Xcode itself cannot build Android APKs. A coding agent can execute these commands in the local terminal.
 - Design: [design-doc.md](design-doc.md); build: [phase-1-build.md](phase-1-build.md); functional test: [phase-2-device-test.md](phase-2-device-test.md).
 
-Gate E and Gate B passed on the Mac mini. The APK installed and launched on the Sony Android 9 TV. The official home page, basic remote controls, and free playback passed. The Android 8 TV rejected installation because it is below the minimum SDK. The current TV UI has no QR entry the owner could find. Official sign-in, session retention, entitled VIP playback, the invalid-certificate case, and T08–T12 carry over to the post-UI retest. See [test-report.md](test-report.md). Record actual results for each new build.
+Gate E and Gate B passed on the Mac mini. The APK installed and launched on the Sony Android 9 TV. The official home page, basic remote controls, and free playback passed. The Android 8 TV rejected installation because it is below the minimum SDK. The historical 0.2.0 test could not find a QR entry; an explicit native QR entry was added later but has not yet been verified on device. Official sign-in, session retention, entitled VIP playback, the invalid-certificate case, and T08–T12 carry over to the post-UI retest. See [test-report.md](test-report.md). Record actual results for each new build.
 
 ## 1. Non-negotiable constraints
 
@@ -164,3 +164,6 @@ Read the final sections of native-tv-ui.md for the playback overlay, bookmark, m
 
 ## 0.6.0 consolidated acceptance
 Latest iteration adds compact controls, native numbered episode grid, playback speed, explicit next/one-shot auto-next, bounded poster disk cache, lazy viewport loading, metadata cache and UI simplification. Read native-tv-ui.md latest sections. Build once from latest main and verify all prior cases plus rate, numbered episodes, official quality/subtitles fallback, end-only one-shot next and cancellation, cache size/expiry, category retries, scrolling and focus. No emulator or incremental TV installations. Full build and Sony tests remain pending.
+
+## Current handoff — 0.6.1 final review
+[Final source review](final-review.md) supersedes earlier UI iteration instructions. Source fixes and independent regression checks complete (36 Java assertions + 6 JS guard scenarios). Full Gradle/JUnit, lint, APK inspection and Sony device tests remain NOT RUN. Use existing Mac mini, debug key and Android 9 TV. No emulator. Build once after final review; fix only evidence-backed blockers, preserve safe fallback behavior, append verified results to test-report.md. Do not treat prior 0.2.0 test results as evidence for 0.6.1.
