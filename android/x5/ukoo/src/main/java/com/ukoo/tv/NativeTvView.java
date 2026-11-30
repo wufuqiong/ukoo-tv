@@ -57,6 +57,7 @@ final class NativeTvView extends LinearLayout {
     private View lastFocus;
     private View detailOrigin;
     private boolean favoriteChanged;
+    private String displayedHistory="";
     private Button loadMoreButton;
     private final Button[] categoryButtons=new Button[6];
     private final LinkedHashMap<String,View> cards=new LinkedHashMap<>();
@@ -141,7 +142,14 @@ final class NativeTvView extends LinearLayout {
             default: break;
         }
     }
+    private String historySignature(){
+        StringBuilder value=new StringBuilder();
+        for(PlaybackBookmarks.Entry e:bookmarks.all())value.append(e.url).append(':').append(e.position).append(';');
+        for(TitleItem item:library.items("recent"))value.append(item.url).append(';');
+        return value.toString();
+    }
     private void home(){
+        displayedHistory=historySignature();
         List<TitleItem> resume=new ArrayList<>();java.util.HashSet<String> seen=new java.util.HashSet<>();
         for(PlaybackBookmarks.Entry e:bookmarks.all())if(seen.add(e.title.url))resume.add(e.title);
         if(!resume.isEmpty()){heading("继续观看");grid(resume.subList(0,Math.min(columns,resume.size())));}
@@ -332,6 +340,7 @@ final class NativeTvView extends LinearLayout {
         remoteQuery=term;remoteResults=new ArrayList<>(results);begin(2);search();tabs[2].requestFocus();
     }
     private void favorites(){
+        displayedHistory=historySignature();
         heading("我的收藏");List<TitleItem> favorites=library.items("favorites");
         if(favorites.isEmpty())note("暂无收藏");else grid(favorites);
         heading("继续观看");List<TitleItem> resume=new ArrayList<>();java.util.HashSet<String> seen=new java.util.HashSet<>();
@@ -358,7 +367,9 @@ final class NativeTvView extends LinearLayout {
     boolean back(){
         if(detail){
             detail=false;detailPlaybackLabel=null;detailGeneration++;detailScroll.setVisibility(GONE);detailBody.removeAllViews();scroll.setVisibility(VISIBLE);
-            if(selectedTab==3&&favoriteChanged){select(3);tabs[3].requestFocus();}
+            if((selectedTab==3&&favoriteChanged)||((selectedTab==0||selectedTab==3)&&!displayedHistory.equals(historySignature()))){
+                int tab=selectedTab;select(tab);tabs[tab].requestFocus();
+            }
             else if(detailOrigin!=null&&detailOrigin.isShown())detailOrigin.requestFocus();
             else tabs[selectedTab].requestFocus();
             detailOrigin=null;queuePosterRefresh();return true;
@@ -367,7 +378,10 @@ final class NativeTvView extends LinearLayout {
         if(!tabs[0].hasFocus()){tabs[0].requestFocus();return true;}
         return false;
     }
-    void refreshPlaybackLabels(){for(Runnable update:playbackLabels)update.run();if(detailPlaybackLabel!=null)detailPlaybackLabel.run();}
+    void refreshPlaybackLabels(){
+        if(!detail&&(selectedTab==0||selectedTab==3)&&!displayedHistory.equals(historySignature())){select(selectedTab);return;}
+        for(Runnable update:playbackLabels)update.run();if(detailPlaybackLabel!=null)detailPlaybackLabel.run();
+    }
     void rememberFocus(){lastFocus=findFocus();}
     void restoreFocus(){
         queuePosterRefresh();

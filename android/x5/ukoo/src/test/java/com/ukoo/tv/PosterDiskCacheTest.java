@@ -11,6 +11,7 @@ public class PosterDiskCacheTest {
         File dir=folder.newFolder();PosterDiskCache cache=new PosterDiskCache(dir);
         assertNull(cache.read("a"));cache.write("a",new byte[]{1,2});assertArrayEquals(new byte[]{1,2},cache.read("a"));
         cache.write("a",new byte[]{3});assertArrayEquals(new byte[]{3},cache.read("a"));
+        cache.remove("a");assertNull(cache.read("a"));cache.write("a",new byte[]{4});
         for(File f:dir.listFiles())assertTrue(f.setLastModified(System.currentTimeMillis()-PosterDiskCache.TTL_MS-10000));
         assertNull(cache.read("a"));
     }

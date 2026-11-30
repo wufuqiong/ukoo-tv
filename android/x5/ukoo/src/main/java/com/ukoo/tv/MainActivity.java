@@ -47,6 +47,7 @@ public final class MainActivity extends Activity {
     private PlayerPanel playerPanel;
     private PlaybackBookmarks bookmarks;
     private TitleItem activeTitle;
+    private String selectedPlaybackUrl;
     private PlaybackState playbackState;
     private String observedVideo,trackedVideo;
     private String autoFrom,autoTarget;
@@ -116,7 +117,7 @@ public final class MainActivity extends Activity {
         bookmarks=new PlaybackBookmarks(this);
         nativeTv=new NativeTvView(this,new NativeTvView.Host(){
             @Override public void web(String url){activeTitle=null;openOfficial(url,true);}
-            @Override public void play(TitleItem title,String url){activeTitle=title;openOfficial(url,true);}
+            @Override public void play(TitleItem title,String url){activeTitle=title;selectedPlaybackUrl=url;openOfficial(url,true);}
             @Override public void searchWeb(String query){openPublicSearch(query);}
             @Override public void signIn(){startQr();}
             @Override public void account(){openAccount();}
@@ -203,7 +204,7 @@ public final class MainActivity extends Activity {
             if(episodes.isEmpty()){officialEpisodeFallback();return;}
             WebView current=browser;int g=navigationGeneration;String key=ResumePolicy.key(current.getUrl());
             episodeDialog=EpisodePicker.show(this,episodes,key,item->{
-                if(samePage(current,g,key))openOfficial(item.url,true);
+                if(samePage(current,g,key))openEpisode(item.url);
             });
         });
     }
@@ -227,7 +228,7 @@ public final class MainActivity extends Activity {
             int i=EpisodeOrder.nextIndex(labels,urls,key);
             if(i<0){notice(R.string.next_unavailable);return;}
             TitleItem next=items.get(i);
-            if(!automatic){openOfficial(next.url,true);return;}
+            if(!automatic){openEpisode(next.url);return;}
             final WebView current=browser;final int g=navigationGeneration;
             new AlertDialog.Builder(this).setTitle("本集结束后连播")
                 .setMessage("确认正片结束后打开 "+next.name+"？仅本集有效，下一集仍由官方播放器授权播放。")
@@ -250,8 +251,9 @@ public final class MainActivity extends Activity {
         if(!hasWindowFocus()){cancelAutoNext();return false;}
         String target=autoTarget;cancelAutoNext();
         bookmarks.remove(observedVideo);
-        openOfficial(target,true);return true;
+        openEpisode(target);return true;
     }
+    private void openEpisode(String url){selectedPlaybackUrl=url;openOfficial(url,true);}
     private boolean playerPage(){return pageReady&&!failed&&browser!=null&&ResumePolicy.key(browser.getUrl())!=null;}
     private boolean samePage(WebView view,int generation,String key){
         return !destroyed&&resumedActivity&&playerPage()&&browser==view&&navigationGeneration==generation&&key!=null&&key.equals(ResumePolicy.key(view.getUrl()));
@@ -286,7 +288,7 @@ public final class MainActivity extends Activity {
         executePlayer(script);
     }
     private void executePlayer(String script){
-        if(!playerPage()||script==null)return;
+        if(!playerPage()||script==null||!resumedActivity)return;
         WebView current=browser;int g=navigationGeneration;String key=ResumePolicy.key(current.getUrl());
         current.evaluateJavascript(PlayerPageGuard.bind(key,script),result->{
             if(!samePage(current,g,key))return;
@@ -296,7 +298,7 @@ public final class MainActivity extends Activity {
     }
     private void toggleTracking(){
         if(trackedVideo!=null){cancelAutoNext();stopTracking();renderPlayerPanel();return;}
-        if(activeTitle==null||!playerPage()||playbackState==null||!ResumePolicy.valid(playbackState.position,playbackState.duration)
+        if(activeTitle==null||!playerPage()||!PlayerPageGuard.owns(selectedPlaybackUrl,browser.getUrl())||playbackState==null||!ResumePolicy.valid(playbackState.position,playbackState.duration)
             ||!ResumePolicy.key(browser.getUrl()).equals(observedVideo)){
             notice(R.string.bookmark_unavailable);return;
         }
@@ -327,6 +329,7 @@ public final class MainActivity extends Activity {
     private void stopTracking(){cancelAutoNext();trackedVideo=null;trackedDuration=0;lastSavedPosition=-1;}
     private void persistPlayback(){
         if(trackedVideo==null||playbackState==null||activeTitle==null)return;
+        if(!playerPage()||!PlayerPageGuard.owns(selectedPlaybackUrl,browser.getUrl())){stopTracking();return;}
         if(!trackedVideo.equals(observedVideo)||!ResumePolicy.sameDuration(trackedDuration,playbackState.duration)){
             stopTracking();return;
         }
@@ -484,6 +487,7 @@ public final class MainActivity extends Activity {
                 flushCookies();
                 if (!failed) {
                     pageReady=true;
+                    if(ResumePolicy.key(url)!=null&&activeTitle!=null&&!PlayerPageGuard.owns(selectedPlaybackUrl,url)){activeTitle=null;selectedPlaybackUrl=null;}
                     pageState = "页面已加载";
                     updateStatus();
                     if (qrRequested && TvRoutes.isAccountPage(url)) attemptQr(view,navigationGeneration);
@@ -494,7 +498,7 @@ public final class MainActivity extends Activity {
                 }
             }
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                if (view != browser) {view.destroy();return true;}
+                if (view != browser) return true; // Old WebView was already removed and destroyed.
                 invalidatePage();
                 hidePlayerPanel();stopPlaybackPolling();stopTracking();
                 cancelQr();
@@ -688,7 +692,7 @@ public final class MainActivity extends Activity {
         if (old != null) old.deny();
     }
     private void requestProtectedMedia(PermissionRequest request) {
-        if (destroyed || resetting || !resumedActivity || browser == null
+        if (destroyed || resetting || failed || !resumedActivity || browser == null
                 || !NavigationPolicy.allowsProtectedMedia(browser.getUrl(),request.getOrigin().toString(),request.getResources())) {
             request.deny();
             return;
@@ -736,7 +740,7 @@ public final class MainActivity extends Activity {
         }
         final int generation=navigationGeneration;
         current.evaluateJavascript(PlayerPageGuard.bind(current.getUrl(),PlayerProbe.SCRIPT),result->{
-            if (destroyed || browser != current || generation != navigationGeneration) return;
+            if (destroyed || !resumedActivity || browser != current || generation != navigationGeneration) return;
             showDiagnosticDialog(summary+"\n"+PlayerProbe.describe(result));
         });
     }

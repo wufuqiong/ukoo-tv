@@ -17,22 +17,28 @@ final class PublicLinks {
         "function visible(e){var r=e.getBoundingClientRect();var s=getComputedStyle(e);"
         +"return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden';}"
         +"function text(e){return (e.textContent||'').replace(/\\s+/g,' ').trim();}"
+        +"function publicVideo(e){var m=/^https:\\/\\/v\\.youku\\.com(\\/(?:v_show|v_nextstage)\\/id_[A-Za-z0-9_=-]{1,150}\\.html)(?:[?#]|$)/.exec(e.href||'');"
+        +"if(!m)return '';var s=/[?&]s=([A-Za-z0-9_=-]{1,150})(?:[&#]|$)/.exec((e.search||''));return 'https://v.youku.com'+m[1]+(s?'?s='+s[1]:'');}"
+        +"function publicImage(im){var m=/^https:\\/\\/[^/?#]+\\/[^?#]*/.exec(im.currentSrc||im.src||'');return m?m[0]:'';}"
         +"var a=document.querySelectorAll('a[href]'),out=[],seen={};";
     static final String SEARCH="(function(){try{"
         +"if(location.protocol!=='https:'||location.hostname!=='so.youku.com'||location.pathname.indexOf('/search_video/')!==0)return '[]';"
         +COMMON
-        +"for(var i=0;i<a.length&&i<2500&&out.length<60;i++){var e=a[i],href=e.href||'';"
+        +"for(var i=0;i<a.length&&i<2500&&out.length<60;i++){var e=a[i],href=publicVideo(e);"
         +"if(href.indexOf('https://v.youku.com/v_show/id_')!==0&&href.indexOf('https://v.youku.com/v_nextstage/id_')!==0)continue;"
         +"if(seen[href]||!visible(e))continue;var im=e.querySelector('img');"
         +"var name=e.getAttribute('title')||(im&&im.getAttribute('alt'))||text(e);"
         +"if(!name||name.length>100||!im)continue;seen[href]=1;"
-        +"out.push({title:name,videoLink:href,img:im.currentSrc||im.src||'',summary:''});}"
+        +"out.push({title:name,videoLink:href,img:publicImage(im),summary:''});}"
         +"return JSON.stringify(out);}catch(e){return '[]';}})()";
     static final String EPISODES="(function(){try{"
         +"if(location.protocol!=='https:'||location.hostname!=='v.youku.com')return '[]';"
         +COMMON
-        +"for(var i=0;i<a.length&&i<2500&&out.length<100;i++){var e=a[i],href=e.href||'',name=text(e);"
-        +"if(!/^第[0-9]{1,4}[集期]$/.test(name)&&!(/^[0-9]{1,4}$/.test(name)&&e.closest('[class*=episode],[class*=series],[class*=Episode]')))continue;"
+        +"var selector='[class*=episode],[class*=series],[class*=Episode]',group=null;"
+        +"for(var j=0;j<a.length&&j<2500;j++){var h=publicVideo(a[j]);if(h.split('?')[0]==='https://v.youku.com'+location.pathname&&visible(a[j])){var p=a[j].parentElement&&a[j].parentElement.closest(selector);if(p&&p.querySelectorAll('a[href]').length>1){if(group&&group!==p)return '[]';group=p;}}}"
+        +"if(!group)return '[]';a=group.querySelectorAll('a[href]');"
+        +"for(var i=0;i<a.length&&i<2500&&out.length<100;i++){var e=a[i],href=publicVideo(e),name=text(e);"
+        +"if(!/^第[0-9]{1,4}[集期]$/.test(name)&&!(/^[0-9]{1,4}$/.test(name)))continue;"
         +"if(href.indexOf('https://v.youku.com/v_show/id_')!==0||seen[href]||!visible(e))continue;"
         +"seen[href]=1;out.push({title:name,videoLink:href});}return JSON.stringify(out);}catch(e){return '[]';}})()";
     static List<TitleItem> parse(String raw){
