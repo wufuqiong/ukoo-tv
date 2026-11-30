@@ -7,6 +7,11 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.net.http.SslError;
 import android.os.Bundle;
+import android.os.Build;
+import android.content.pm.PackageInfo;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.GeolocationPermissions;
+import android.widget.ProgressBar;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -35,6 +40,16 @@ public final class MainActivity extends Activity {
     private WebView browser;
     private CursorOverlay cursor;
     private Button homeButton;
+    private ProgressBar progress;
+    private TextView status;
+    private AlertDialog mediaDialog;
+    private PermissionRequest pendingMedia;
+    private boolean compatibilityCookies;
+    private boolean failed;
+    private boolean cookieAvailable;
+    private int navigationGeneration;
+    private String pageState = "未加载";
+    private String failure = "无";
     private View fullscreen;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private boolean mouseMode, resetting, destroyed, blocking;
@@ -51,9 +66,20 @@ public final class MainActivity extends Activity {
         toolbar.setOrientation(LinearLayout.HORIZONTAL);
         toolbar.setPadding(dp(12), dp(4), dp(12), dp(4));
         homeButton = button(R.string.home, v -> openHome());
+        button(R.string.account, v -> openAccount());
         button(R.string.cursor, v -> setMouseMode(!mouseMode));
-        button(R.string.reset, v -> confirmReset());
+        button(R.string.retry, v -> retryPage());
+        button(R.string.diagnostics, v -> showDiagnostics());
+        button(R.string.settings, v -> showSettings());
         column.addView(toolbar, new LinearLayout.LayoutParams(-1,-2));
+        progress = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(100);
+        column.addView(progress,new LinearLayout.LayoutParams(-1,dp(3)));
+        status = new TextView(this);
+        status.setTextSize(12);
+        status.setPadding(dp(12),0,dp(12),dp(3));
+        status.setText(R.string.loading);
+        column.addView(status,new LinearLayout.LayoutParams(-1,-2));
         browserFrame = new FrameLayout(this);
         column.addView(browserFrame, new LinearLayout.LayoutParams(-1,0,1));
         setContentView(root);
@@ -68,7 +94,7 @@ public final class MainActivity extends Activity {
             notice.setTextSize(22);
             notice.setPadding(dp(24),dp(24),dp(24),dp(24));
             browserFrame.addView(notice);
-            toolbar.setVisibility(View.GONE);
+            markFailure("WebView 初始化失败",R.string.webview_error);
         }
     }
 
@@ -101,14 +127,15 @@ public final class MainActivity extends Activity {
         // Use the actual system WebView identity, not a spoofed desktop device.
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
-        cookies.setAcceptThirdPartyCookies(browser,false);
+        cookieAvailable = true;
+        cookies.setAcceptThirdPartyCookies(browser,compatibilityCookies);
         browser.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 if (!req.isForMainFrame()) {
                     return !"https".equalsIgnoreCase(req.getUrl().getScheme());
                 }
                 if (NavigationPolicy.allows(req.getUrl().toString())) return false;
-                notice(R.string.blocked);
+                markFailure("已阻止非优酷顶层跳转",R.string.blocked);
                 return true;
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
@@ -119,12 +146,18 @@ public final class MainActivity extends Activity {
                 return null;
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                navigationGeneration++;
+                cancelMediaRequest();
                 if ("about:blank".equals(url)) return;
+                failed = false;
+                failure = "无";
+                pageState = "加载中";
+                updateStatus();
                 if (!NavigationPolicy.allows(url)) {
                     view.stopLoading();
                     if (!blocking) {
                         blocking = true;
-                        notice(R.string.blocked);
+                        markFailure("非优酷顶层页面",R.string.blocked);
                         view.loadUrl("about:blank");
                         blocking = false;
                     }
@@ -132,14 +165,54 @@ public final class MainActivity extends Activity {
             }
             @Override public void onReceivedSslError(WebView view,SslErrorHandler handler,SslError error) {
                 handler.cancel();
-                notice(R.string.tls_error);
+                markFailure("TLS 证书验证失败",R.string.tls_error);
             }
             @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error) {
-                if (request.isForMainFrame()) notice(R.string.load_error);
+                if (request.isForMainFrame()) markFailure("网络错误 " + error.getErrorCode(),R.string.load_error);
+            }
+            @Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+                if (request.isForMainFrame()) markFailure("HTTP " + response.getStatusCode(),R.string.load_error);
+            }
+            @Override public void onPageFinished(WebView view, String url) {
+                if (view != browser || !NavigationPolicy.allows(url)) return;
+                flushCookies();
+                if (!failed) { pageState = "页面已加载"; updateStatus(); }
+            }
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view != browser) return false;
+                cancelMediaRequest();
+                exitFullscreen();
+                setMouseMode(false);
+                // Android requires removing and destroying the unusable WebView.
+                browserFrame.removeView(view);
+                view.destroy();
+                browser = null;
+                if (cursor != null) { browserFrame.removeView(cursor); cursor=null; }
+                markFailure("WebView 渲染进程退出",R.string.renderer_error);
+                homeButton.requestFocus();
+                return true;
             }
         });
         browser.setWebChromeClient(new WebChromeClient() {
-            @Override public void onPermissionRequest(PermissionRequest request) { request.deny(); }
+            @Override public void onPermissionRequest(PermissionRequest request) {
+                // Only normal protected-media permission, explicitly approved by the viewer.
+                // Never request or grant camera, microphone, location or unknown resources.
+                requestProtectedMedia(request);
+            }
+            @Override public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (pendingMedia == request) {
+                    pendingMedia=null;
+                    if (mediaDialog != null) { mediaDialog.dismiss(); mediaDialog=null; }
+                }
+            }
+            @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                callback.invoke(origin,false,false);
+            }
+            @Override public void onProgressChanged(WebView view,int value) {
+                if (view != browser) return;
+                progress.setProgress(value);
+                progress.setVisibility(value < 100 && !failed ? View.VISIBLE : View.INVISIBLE);
+            }
             @Override public void onShowCustomView(View view, CustomViewCallback callback) {
                 if (fullscreen != null) { callback.onCustomViewHidden(); return; }
                 setMouseMode(false);
@@ -162,11 +235,122 @@ public final class MainActivity extends Activity {
 
     private int dp(float n) { return (int)(n*getResources().getDisplayMetrics().density+0.5f); }
     private void notice(int res) { if (!destroyed) Toast.makeText(this,res,Toast.LENGTH_SHORT).show(); }
-    private void openHome() {
-        if (browser == null || resetting) return;
+    private void openHome() { openOfficial(NavigationPolicy.HOME,false); }
+    private void openAccount() { openOfficial(NavigationPolicy.ACCOUNT,true); }
+    private void openOfficial(String url,boolean pointer) {
+        if (resetting || !NavigationPolicy.allows(url)) return;
+        if (browser == null) {
+            try {
+                browserFrame.removeAllViews();
+                createBrowser();
+            } catch (RuntimeException unavailable) {
+                disposeBrowser();
+                markFailure("WebView 初始化失败",R.string.webview_error);
+                return;
+            }
+        }
         exitFullscreen();
         setMouseMode(false);
-        browser.loadUrl(NavigationPolicy.HOME);
+        browser.loadUrl(url);
+        if (pointer) {
+            browser.post(() -> {
+                if (browser != null && !destroyed && !resetting) setMouseMode(true);
+            });
+        }
+    }
+    private void retryPage() {
+        if (resetting) return;
+        String current = browser == null ? null : browser.getUrl();
+        openOfficial(NavigationPolicy.allows(current) ? current : NavigationPolicy.HOME,false);
+    }
+    private void flushCookies() {
+        if (cookieAvailable) CookieManager.getInstance().flush();
+    }
+    private void updateStatus() {
+        status.setText(pageState + (failed ? " · " + failure : ""));
+        if (failed) progress.setVisibility(View.INVISIBLE);
+    }
+    private void markFailure(String reason,int message) {
+        failed=true;
+        failure=reason;
+        pageState="加载异常";
+        updateStatus();
+        notice(message);
+    }
+    private void cancelMediaRequest() {
+        PermissionRequest old=pendingMedia;
+        pendingMedia=null;
+        if (mediaDialog != null) { mediaDialog.dismiss(); mediaDialog=null; }
+        if (old != null) old.deny();
+    }
+    private void requestProtectedMedia(PermissionRequest request) {
+        if (destroyed || resetting || browser == null
+                || !NavigationPolicy.allowsProtectedMedia(browser.getUrl(),request.getOrigin().toString(),request.getResources())) {
+            request.deny();
+            return;
+        }
+        cancelMediaRequest();
+        pendingMedia=request;
+        mediaDialog=new AlertDialog.Builder(this)
+            .setTitle(R.string.media_title).setMessage(R.string.media_message)
+            .setPositiveButton(R.string.allow,(d,w)->finishMediaRequest(request,true))
+            .setNegativeButton(R.string.cancel,(d,w)->finishMediaRequest(request,false))
+            .setOnCancelListener(d->finishMediaRequest(request,false)).create();
+        mediaDialog.show();
+    }
+    private void finishMediaRequest(PermissionRequest request,boolean allow) {
+        if (pendingMedia != request) return;
+        pendingMedia=null;
+        mediaDialog=null;
+        if (allow && !destroyed && !resetting && browser != null
+            && NavigationPolicy.allowsProtectedMedia(browser.getUrl(),request.getOrigin().toString(),request.getResources())) {
+            request.grant(new String[]{PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID});
+        } else request.deny();
+    }
+    private void showSettings() {
+        String[] options = {getString(R.string.cookie_compat) + (compatibilityCookies ? "：开" : "：关"),getString(R.string.reset)};
+        new AlertDialog.Builder(this).setTitle(R.string.settings).setItems(options,(d,index)->{
+            if (index==1) { confirmReset(); return; }
+            if (compatibilityCookies) { setCompatibilityCookies(false); return; }
+            new AlertDialog.Builder(this).setTitle(R.string.cookie_compat)
+                .setMessage(R.string.cookie_message).setNegativeButton(R.string.cancel,null)
+                .setPositiveButton(R.string.allow,(dialog,w)->setCompatibilityCookies(true)).show();
+        }).setNegativeButton(R.string.cancel,null).show();
+    }
+    private void setCompatibilityCookies(boolean enabled) {
+        compatibilityCookies=enabled;
+        if (browser != null) CookieManager.getInstance().setAcceptThirdPartyCookies(browser,enabled);
+        notice(enabled ? R.string.cookie_on : R.string.cookie_off);
+    }
+    private void showDiagnostics() {
+        String summary = diagnosticBase();
+        WebView current=browser;
+        if (current == null || !NavigationPolicy.allowsPlayerPage(current.getUrl())) {
+            showDiagnosticDialog(summary+"\n播放器：当前不是优酷播放页面");
+            return;
+        }
+        final int generation=navigationGeneration;
+        current.evaluateJavascript(PlayerProbe.SCRIPT,result->{
+            if (destroyed || browser != current || generation != navigationGeneration) return;
+            showDiagnosticDialog(summary+"\n"+PlayerProbe.describe(result));
+        });
+    }
+    private String diagnosticBase() {
+        PackageInfo info = WebView.getCurrentWebViewPackage();
+        android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
+        Runtime runtime=Runtime.getRuntime();
+        return "Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT
+            +"\nWebView："+(info==null?"未知":info.packageName+" "+info.versionName)
+            +"\n屏幕："+metrics.widthPixels+" × "+metrics.heightPixels
+            +"\nJava 堆使用："+((runtime.totalMemory()-runtime.freeMemory())/1048576)+" MiB"
+            +"\n页面："+pageState+"\n异常："+failure
+            +"\n第三方 Cookie："+(compatibilityCookies?"本次运行允许":"默认禁止")
+            +"\n会员权限：由优酷官方页面确认";
+    }
+    private void showDiagnosticDialog(String message) {
+        if (!destroyed && !isFinishing()) new AlertDialog.Builder(this)
+            .setTitle(R.string.diagnostics).setMessage(message)
+            .setPositiveButton(R.string.close,null).show();
     }
 
     private void exitFullscreen() {
@@ -187,7 +371,7 @@ public final class MainActivity extends Activity {
         mouseConfirmDown = false;
         cursor.setVisibility(mouseMode ? View.VISIBLE : View.GONE);
         if (mouseMode) {
-            cursor.center();
+            cursor.post(() -> { if (cursor != null && mouseMode) cursor.center(); });
             browser.requestFocus();
             notice(R.string.cursor_hint);
         }
@@ -248,6 +432,8 @@ public final class MainActivity extends Activity {
     private void resetSession() {
         if (browser == null || resetting) return;
         resetting = true;
+        compatibilityCookies=false;
+        cancelMediaRequest();
         setMouseMode(false);
         exitFullscreen();
         disposeBrowser();
@@ -281,7 +467,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onPause() {
         if (browser != null) browser.onPause();
-        CookieManager.getInstance().flush();
+        flushCookies();
         super.onPause();
     }
     @Override protected void onResume() {
@@ -290,6 +476,8 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         destroyed = true;
+        cancelMediaRequest();
+        flushCookies();
         exitFullscreen();
         disposeBrowser();
         super.onDestroy();

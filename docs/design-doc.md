@@ -37,3 +37,6 @@ Untrusted web pages, compromised network, stale browser engine, remote script up
 
 ## Open decisions
 Sony model, Android version, WebView implementation and actual Youku browser compatibility unknown. Initial min SDK 28 (Android 9), compile/target 34, Java 17; use debug signing for private sideload, release signing later. UI redesign deferred until playback feasibility is proven.
+
+## Phase 2 implementation update (0.2.0)
+See [Phase 2 device test](phase-2-device-test.md). System WebView remains the baseline; account entry, optional session-only third-party cookies, explicit standard protected-media permission, local diagnostics, retry and renderer recovery are implemented. Real-device acceptance remains pending. No X5 migration without device evidence.

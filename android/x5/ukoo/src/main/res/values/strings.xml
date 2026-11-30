@@ -13,4 +13,18 @@
     <string name="cursor_hint">方向键移动，OK 点击，返回退出鼠标模式</string>
     <string name="webview_error">系统 WebView 无法启动，请更新电视系统及 WebView。</string>
     <string name="reset_done">本地网页数据已清除</string>
+    <string name="account">账号</string>
+    <string name="retry">重试</string>
+    <string name="diagnostics">诊断</string>
+    <string name="settings">设置</string>
+    <string name="loading">正在加载</string>
+    <string name="renderer_error">网页进程退出，请选择重试。</string>
+    <string name="media_title">允许优酷播放受保护媒体？</string>
+    <string name="media_message">仅向优酷官方播放器提供标准 WebView 受保护媒体权限。优酷仍负责会员鉴权和 DRM；不授予相机或麦克风权限。</string>
+    <string name="allow">允许</string>
+    <string name="close">关闭</string>
+    <string name="cookie_compat">登录兼容模式</string>
+    <string name="cookie_message">官方登录可能通过跨站 iframe 使用 Cookie。仅在本次 App 运行中允许第三方 Cookie；可能增加网页跟踪。默认关闭，不改变设备身份或会员权益。开启后请重试账号页。</string>
+    <string name="cookie_on">本次运行已允许第三方 Cookie，请重试账号页</string>
+    <string name="cookie_off">已禁止第三方 Cookie</string>
 </resources>
