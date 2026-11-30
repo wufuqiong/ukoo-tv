@@ -19,3 +19,8 @@ Use the Mac mini environment and commands in next-step.md. Build, unit test, lin
 
 ## Verification boundary
 Source changes and unit tests supplied; full Android build and Sony retest must run on configured Mac mini. Do not claim real-device QR sign-in or VIP playback until owner confirms.
+
+## Executed source-level checks
+- Independently reconstructed `NavigationPolicy.java` (`3d7e74c358208aeba017658406d44ed91ef75533`), `TvRoutes.java` (`813fd81076b5719646972d2102cb2c2e6f48ad4b`) and `OfficialLogin.java` (`f60ab8050694638e23c5bed0fb2e141ea21c46e9`) and matched the Git blob hashes. Compiled using javac with UTF-8 and ran 23 assertions covering category/search, URL scope and login status parsing; all passed.
+- Extracted the exact compiled login script as UTF-8; Node.js syntax check and 8 mock DOM scenarios passed (visible login label, existing modal, non-login/hidden element, labeled avatar, foreign host, wrong path, HTTP). Mock DOM is not the actual Youku page or Sony Chromium 66.
+- Follow-up source review adds per-request cancellation, a 15-second overall timeout, and cancellation on Back. The Android activity itself was not compiled or executed here. Full Gradle, lint, APK and device retest remain pending on the Mac mini. No emulator or real-account access was attempted.

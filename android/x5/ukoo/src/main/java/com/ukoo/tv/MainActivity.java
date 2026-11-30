@@ -46,11 +46,12 @@ public final class MainActivity extends Activity {
     private LinearLayout column, toolbar;
     private WebView browser;
     private CursorOverlay cursor;
-    private Button homeButton, accountButton, moreButton;
+    private Button homeButton;
     private Button lastNavButton;
     private boolean qrRequested;
     private boolean qrActionInFlight;
     private int qrAttempts;
+    private int qrRequestId;
     private static final int QR_MAX_ATTEMPTS = 12;
     private ProgressBar progress;
     private TextView status;
@@ -82,8 +83,8 @@ public final class MainActivity extends Activity {
         homeButton = button(R.string.tv_home, v -> openHome());
         button(R.string.tv_categories, v -> showCategories());
         button(R.string.tv_search, v -> showSearch());
-        accountButton = button(R.string.tv_account, v -> showAccount());
-        moreButton = button(R.string.tv_more, v -> showTools());
+        button(R.string.tv_account, v -> showAccount());
+        button(R.string.tv_more, v -> showTools());
         lastNavButton=homeButton;
         column.addView(toolbar, new LinearLayout.LayoutParams(-1,-2));
         progress = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
@@ -340,6 +341,7 @@ public final class MainActivity extends Activity {
         openOfficial(NavigationPolicy.ACCOUNT,true,true);
     }
     private void cancelQr() {
+        qrRequestId++;
         qrRequested=false;
         qrActionInFlight=false;
         qrAttempts=0;
@@ -347,10 +349,11 @@ public final class MainActivity extends Activity {
     private void attemptQr(WebView view,int generation) {
         if (!qrRequested || qrActionInFlight || destroyed || resetting || failed || view!=browser
                 || generation!=navigationGeneration || !TvRoutes.isAccountPage(view.getUrl())) return;
+        final int requestId=qrRequestId;
         qrActionInFlight=true;
         qrAttempts++;
         view.evaluateJavascript(OfficialLogin.OPEN_SCRIPT,result->{
-            if (!qrRequested || destroyed || resetting || view!=browser || generation!=navigationGeneration) return;
+            if (!qrRequested || destroyed || resetting || view!=browser || generation!=navigationGeneration || requestId!=qrRequestId) return;
             qrActionInFlight=false;
             if (OfficialLogin.opened(result)) {
                 cancelQr();
@@ -364,7 +367,9 @@ public final class MainActivity extends Activity {
                 status.setVisibility(View.VISIBLE);
                 return;
             }
-            view.postDelayed(()->attemptQr(view,generation),500);
+            view.postDelayed(()->{
+                if(requestId==qrRequestId) attemptQr(view,generation);
+            },500);
         });
     }
     private void showTools() {
@@ -404,6 +409,17 @@ public final class MainActivity extends Activity {
             status.setVisibility(View.VISIBLE);
         }
         browser.loadUrl(url);
+        if (qr) {
+            final int requestId=qrRequestId;
+            WebView current=browser;
+            current.postDelayed(()->{
+                if(!destroyed && browser==current && qrRequested && requestId==qrRequestId) {
+                    cancelQr();
+                    status.setText(R.string.qr_manual);
+                    status.setVisibility(View.VISIBLE);
+                }
+            },15000);
+        }
         if (pointer) {
             WebView current=browser;
             current.post(() -> {
@@ -541,6 +557,7 @@ public final class MainActivity extends Activity {
             || key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT;
         if (key == KeyEvent.KEYCODE_BACK) {
             if (event.getAction() == KeyEvent.ACTION_UP) {
+                if(qrRequested) { cancelQr(); updateStatus(); }
                 setMouseMode(false);
                 restoreNavFocus();
             }
@@ -564,6 +581,7 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if (resetting) return;
         if (fullscreen != null) { exitFullscreen(); return; }
+        if (qrRequested) { cancelQr(); updateStatus(); }
         if (mouseMode) { setMouseMode(false); restoreNavFocus(); return; }
         if (browser != null && browser.hasFocus()) { restoreNavFocus(); return; }
         if (browser != null && browser.canGoBack()) {
