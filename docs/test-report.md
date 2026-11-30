@@ -77,8 +77,8 @@ JUnit 报告为 `android/x5/ukoo/build/reports/tests/testDebugUnitTest/index.htm
 | 项目 | 实测值 |
 |---|---|
 | 制造商及系统型号 | Sony，BRAVIA 4K GB |
-| 零售型号 / 销售地区 | 待确认。系统产品标识 `BRAVIA_ATV2_CN`，系统默认语言地区 `zh-CN` |
-| 系统 | Android 8.0.0，API 26，构建 665201 |
+| 零售型号 / 固件地区 | `KD-55X7000D`，索尼中国大陆固件（`CNA`），由电视内置系统信息确认 |
+| 系统 | Android 8.0.0，API 26，构建 665201，Sony `PKG6.6520.0252CNA` |
 | 安全补丁级别 | 2019-05-01 |
 | WebView 提供方 | `com.google.android.webview` 61.0.3163.98 |
 | ADB | Mac mini 经局域网连接，电视端确认授权 |
@@ -111,7 +111,7 @@ JUnit 报告为 `android/x5/ukoo/build/reports/tests/testDebugUnitTest/index.htm
 
 ## 未解决问题与下一阶段建议
 
-1. 请所有者从电视「帮助／系统信息」或机背标签确认完整零售型号和购买地区。按该型号及地区核对官方固件，确认能否升至 Android 9 或更高版本。若可升级，由所有者决定是否更新，更新后从 T01 复验。[索尼中国服务与支持](https://service.sony.com.cn/)
+1. 索尼中国的 `PKG6.7220.****CNA` 升级名单已确认包含 `KD-55X7000D`。所有者提供的同批购入参考电视画面显示 Android 9、内部构建 672201。按官方 USB 流程升级待测电视后，重新读取其 API 和 WebView 再从 T01 复验。[索尼中国 KD-55X7000D 固件升级](https://service.sony.com.cn/content/casch/download/firm/00000026.html)
 2. 系统 WebView 当前为 61.0.3163.98。升级或换用符合 API 28+ 的索尼电视后，重新采集 WebView 版本，检查设备支持的 WebView 更新，再按 T02–T04 验证优酷页面和免费播放。若原电视无法升级且仍为目标设备，另行评估 Android 8 和官方 WebView 的兼容性。
 3. T01–T04 完成后，再由所有者完成 T05，随后检查会话持久化和已授权的 VIP 内容。完成测试后，在电视上关闭 ADB 调试。
 4. Phase 3 等待 P0 真机结果及所有者确认体验后再规划。
