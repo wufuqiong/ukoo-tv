@@ -45,6 +45,13 @@ final class PlayerPanel extends LinearLayout {
         LayoutParams lp=new LayoutParams(0,dp(46),1);lp.setMargins(dp(4),dp(2),dp(4),dp(2));row.addView(b,lp);
         b.setOnClickListener(v->action.run());return b;
     }
+    @Override public View focusSearch(View focused,int direction){
+        View candidate=super.focusSearch(focused,direction);
+        if(candidate==null)return focused;
+        View current=candidate;
+        while(current!=null){if(current==this)return candidate;android.view.ViewParent parent=current.getParent();current=parent instanceof View?(View)parent:null;}
+        return focused;
+    }
     void open(String name){title.setText(name==null||name.isEmpty()?"播放控制":name);setVisibility(VISIBLE);toggle.requestFocus();}
     void update(PlaybackState s,boolean tracking,boolean hasBookmark,boolean autoNext){
         if(s==null){time.setText("请使用官方播放器");progress.setProgress(0);toggle.setText("播放 / 暂停");}

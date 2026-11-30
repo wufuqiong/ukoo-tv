@@ -192,11 +192,13 @@ final class NativeTvView extends LinearLayout {
             boolean restore=loadMoreButton!=null&&loadMoreButton.hasFocus();
             if(loadMoreButton!=null){body.removeView(loadMoreButton);loadMoreButton=null;}
             if(failed){
-                note("影视目录暂不可用。");
-                final Button retry=button("重试",()->{});LayoutParams retryLp=new LayoutParams(-1,dp(48));body.addView(retry,retryLp);
-                retry.setOnClickListener(v->{body.removeView(retry);page=p;requestPage(append);});
+                LinearLayout errorBox=new LinearLayout(getContext());errorBox.setOrientation(VERTICAL);
+                errorBox.addView(text("影视目录暂不可用",16,MUTED,false));
+                Button retry=button("重试",()->{});errorBox.addView(retry,new LayoutParams(-1,dp(48)));
+                Button official=button("打开优酷官方分类",()->host.web(TvRoutes.category(c)));
+                errorBox.addView(official,new LayoutParams(-1,dp(48)));body.addView(errorBox);
+                retry.setOnClickListener(v->{body.removeView(errorBox);page=p;loadMoreButton=button("正在加载…",()->{});body.addView(loadMoreButton,new LayoutParams(-1,dp(48)));loadMoreButton.requestFocus();requestPage(true);});
                 if(restore&&!detail)retry.requestFocus();
-                action("打开优酷官方分类",()->host.web(TvRoutes.category(c)));
                 return;
             }
             List<TitleItem> added=new ArrayList<>();

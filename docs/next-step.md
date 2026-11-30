@@ -7,7 +7,7 @@ This handoff records the Phase 1 and Phase 2 baseline and the owner's retest pla
 - Repository: https://github.com/wufuqiong/ukoo-tv
 - Branch: main; prior verified build baseline: 763d11086e03f46ba16f2cbd7bff25d34eebc3a8; UI iteration starts from 7c3bed80e0c3f6ed6253f9b90ba51211586786e8.
 - Upstream: VonChange/utao, 99c413ae3e5c5245ac714c32eb5d5c90ab63199b; retain GPL-3.0 and attribution.
-- Version: 0.5.0 (versionCode 5); application ID com.ukoo.tv.
+- Version: 0.6.0 (versionCode 6); application ID com.ukoo.tv.
 - Build root: android/x5; ONLY Gradle module :ukoo is included. The old :app and web/tv-web are upstream reference sources, not shipped in the new APK.
 - Java 17, Gradle wrapper 8.7, AGP 8.6.0, min SDK 28 (Android 9), compile/target SDK 34.
 - Platform is Android TV / Google TV (Sony), not Apple tvOS. On a Mac use Android SDK + Gradle + ADB; Xcode itself cannot build Android APKs. A coding agent can execute these commands in the local terminal.
@@ -83,7 +83,7 @@ BT="$ANDROID_HOME/build-tools/34.0.0"
 shasum -a 256 "$APK"
 ```
 
-Inspect merged manifest (locate via find ukoo/build/intermediates -name AndroidManifest.xml; select the debug merged manifest) and APK contents. Verify com.ukoo.tv, 0.5.0 or documented later version, TV launcher, touchscreen optional, no legacy X5 modules, no legacy updater/boot receiver/LAN service, INTERNET as the only explicitly requested app permission, cleartext and backup disabled. Check installed runtime WebView separately on device. GitHub Actions workflow android-build.yml is optional; local build is sufficient. Downloaded CI APKs may have a different debug signing key.
+Inspect merged manifest (locate via find ukoo/build/intermediates -name AndroidManifest.xml; select the debug merged manifest) and APK contents. Verify com.ukoo.tv, 0.6.0 or documented later version, TV launcher, touchscreen optional, no legacy X5 modules, no legacy updater/boot receiver/LAN service, INTERNET as the only explicitly requested app permission, cleartext and backup disabled. Check installed runtime WebView separately on device. GitHub Actions workflow android-build.yml is optional; local build is sufficient. Downloaded CI APKs may have a different debug signing key.
 
 Gate B: build/test results, lint triage, manifest checks, APK signature and SHA-256 recorded. Do not install or use the real account until baseline checks pass.
 

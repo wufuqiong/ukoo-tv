@@ -240,6 +240,7 @@ public final class MainActivity extends Activity {
         }
         // Do not infer completion from a near-end timestamp or skip credits/ads.
         if(!playbackState.ended||playbackState.position<playbackState.duration-2)return false;
+        if(!hasWindowFocus()){cancelAutoNext();return false;}
         String target=autoTarget;cancelAutoNext();
         bookmarks.remove(observedVideo);
         openOfficial(target,true);return true;
@@ -338,7 +339,7 @@ public final class MainActivity extends Activity {
         String key=ResumePolicy.key(current.getUrl());pollInFlight=true;
         // Recover from a renderer that never returns the evaluateJavascript callback.
         playbackHandler.postDelayed(()->{
-            if(epoch==pollEpoch&&pollInFlight){pollEpoch++;pollInFlight=false;schedulePlayback(0);}
+            if(epoch==pollEpoch&&pollInFlight){pollEpoch++;pollInFlight=false;playbackState=null;observedVideo=null;stopTracking();renderPlayerPanel();schedulePlayback(1000);}
         },6000);
         current.evaluateJavascript(PlaybackState.SCRIPT,raw->{
             if(epoch!=pollEpoch||destroyed||browser!=current||g!=navigationGeneration)return;
