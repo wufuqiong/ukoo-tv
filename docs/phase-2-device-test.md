@@ -23,3 +23,6 @@ APK: android/x5/ukoo/build/outputs/apk/debug/ukoo-debug.apk (relative to reposit
 
 ## Verification boundary
 Implementation and policy tests provided; complete Gradle build, Android runtime and real login/playback not yet verified. No emulator required. The phase is development-ready for combined testing, not accepted on device until the checklist passes.
+
+## Executed verification
+The NavigationPolicy.java source was reconstructed byte-for-byte and checked against Git blob 3d7e74c358208aeba017658406d44ed91ef75533. Compiled with local javac and exercised 30 assertions matching the Phase 1 URL and Phase 2 protected-media policy cases: all passed. This is an independent Java harness, not a Gradle/JUnit or Android runtime execution. The environment has no Android SDK and cannot clone GitHub over the network; the full APK build and device tests remain pending.
