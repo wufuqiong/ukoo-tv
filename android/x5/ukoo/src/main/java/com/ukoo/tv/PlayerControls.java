@@ -3,6 +3,11 @@ package com.ukoo.tv;
 /** Fixed remote actions only on an unambiguous official video and within seekable ranges. */
 final class PlayerControls {
     private PlayerControls(){}
+    static String rate(int index){
+        String value=PlaybackRate.value(index);
+        if(value==null)return null;
+        return "(function(){try{"+PlaybackState.SELECT+"v.playbackRate="+value+";return Math.abs(v.playbackRate-"+value+")<0.01?'ok':'unavailable';}catch(e){return 'unavailable';}})()";
+    }
     static String script(int action){
         String operation;
         switch(action){

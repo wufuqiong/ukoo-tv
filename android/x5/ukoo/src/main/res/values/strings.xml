@@ -59,4 +59,6 @@
     <string name="resume_confirm">恢复上次进度？</string>
     <string name="resume_message">确认当前为同一正片后，尝试恢复至 %1$s。仅在官方播放器允许的范围内操作。</string>
     <string name="official_fullscreen_keys">已切换官方全屏遥控；菜单键可打开原生控制栏，返回键可退出全屏。</string>
+    <string name="auto_requires_tracking">请先确认正片并开启进度记录，再设置本集连播。</string>
+    <string name="next_unavailable">未找到明确的下一集，请使用官方选集。</string>
 </resources>
