@@ -6,7 +6,8 @@ An independent Android TV / Google TV application for Sony televisions, derived 
 Use the official Youku website and its official login/player, with playback limited to entitlements the service grants on the actual device. No device impersonation to obtain additional membership rights, DRM circumvention, token extraction or third-party media sources. A regular VIP account is not a guarantee of television playback.
 
 ## Product requirements
-- Landscape 10-foot interface, D-pad/OK/back; no companion phone app for routine operation. Official QR login may require a phone once.
+- Landscape 10-foot interface with D-pad, OK, and Back. Routine operation requires no companion phone app.
+- Make **Scan QR code to sign in** a clearly labeled action in the TV's Account screen, reachable with the remote. Show Youku's official sign-in QR code at a size that can be scanned from a normal viewing distance. The owner scans it with the official Youku mobile app and completes authorization on the phone.
 - Dedicated Youku navigation, local history/favorites and resume, search, episode selector and player controls.
 - Local-only session storage; no account credentials, cookies, QR codes or viewing history sent to an application-operated server.
 - No upstream remote configuration, executable resource updates, LAN remote control, APK auto-updater or unrelated video platforms in the shipped application.
@@ -39,4 +40,10 @@ Untrusted web pages, compromised network, stale browser engine, remote script up
 Sony model, Android version, WebView implementation and actual Youku browser compatibility unknown. Initial min SDK 28 (Android 9), compile/target 34, Java 17; use debug signing for private sideload, release signing later. UI redesign deferred until playback feasibility is proven.
 
 ## Phase 2 implementation update (0.2.0)
-See [Phase 2 device test](phase-2-device-test.md). System WebView remains the baseline; account entry, optional session-only third-party cookies, explicit standard protected-media permission, local diagnostics, retry and renderer recovery are implemented. Real-device acceptance remains pending. No X5 migration without device evidence.
+See [Phase 2 device test](phase-2-device-test.md). System WebView remains the baseline. The build includes an account entry, optional session-only third-party cookies, explicit standard protected-media permission, local diagnostics, retry, and renderer recovery. The dedicated QR sign-in requirement is pending verification on Sony TV. See the [test report](test-report.md) for device results.
+
+### QR sign-in acceptance on Sony TV
+
+- Open Account and select the QR sign-in action using only the TV remote. The official Youku UI displays a scannable code. Provide a remote-accessible way to retry when it expires or fails to load.
+- After the owner completes the official flow, confirm the signed-in state on the TV and verify session retention after reopening the app and rebooting the TV. Keep the official QR code, sign-in data, and session within the official WebView flow.
+- If Youku does not offer the QR flow on the device, explain that QR sign-in is unavailable and record T05 as blocked. Treat official QR sign-in as validated only after the owner completes a successful scan on the TV.
