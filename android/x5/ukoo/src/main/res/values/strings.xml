@@ -49,6 +49,8 @@
     <string name="native_player">播放控制</string>
     <string name="native_player_unavailable">当前网页播放器不支持此操作，请使用官方播放控制。</string>
     <string-array name="native_playback_actions">
-        <item>播放 / 暂停</item><item>后退 10 秒</item><item>前进 10 秒</item><item>官方选集 / 清晰度（遥控鼠标）</item>
+        <item>播放 / 暂停</item><item>后退 10 秒</item><item>前进 10 秒</item><item>官方剧集列表</item><item>官方清晰度 / 其他操作</item>
     </string-array>
+    <string name="native_episodes">官方剧集列表</string>
+    <string name="native_episodes_unavailable">当前播放器未提供可识别的剧集链接，请使用官方选集。</string>
 </resources>

@@ -53,3 +53,5 @@ See [TV UI iteration and retest](tv-ui-iteration.md). Native focus navigation, c
 
 ## Native TV UI (0.4.0)
 The owner requested completing the UI before combined testing. See [native UI design and acceptance](native-tv-ui.md). Native browsing and local lists now lead; official WebView handles authorization, playback and full-site search fallback. Native episode data and progress remain open.
+
+The 0.4.0 native UI additionally includes best-effort public search/episode link adapters, with the official page as fallback. See native-tv-ui.md for limitations and consolidated retest.

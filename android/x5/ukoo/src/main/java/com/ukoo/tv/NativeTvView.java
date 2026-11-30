@@ -27,7 +27,7 @@ import java.util.Locale;
 /** Native TV shell. Only the official browser handles account authorization and media. */
 final class NativeTvView extends LinearLayout {
     interface Host {
-        void web(String url); void signIn(); void account(); void settings(); void diagnostics();
+        void web(String url); void searchWeb(String query); void signIn(); void account(); void settings(); void diagnostics();
     }
     private static final int BG=0xff10151f, PANEL=0xff1d2838, FOCUS=0xff326ea4, EDGE=0xffc0e4ff, MUTED=0xffaebdd0;
     private final Host host;
@@ -43,6 +43,8 @@ final class NativeTvView extends LinearLayout {
     private int page=1,category=0,generation=0,selectedTab=0,detailGeneration=0;
     private boolean loading,closed,detail;
     private String query="";
+    private String remoteQuery="";
+    private List<TitleItem> remoteResults=new ArrayList<>();
     private View lastFocus;
     private View detailOrigin;
     private boolean favoriteChanged;
@@ -256,16 +258,23 @@ final class NativeTvView extends LinearLayout {
         Button go=button("搜索",submit);row.addView(go,new LayoutParams(dp(100),dp(48)));
         input.setOnEditorActionListener((v,id,event)->{if(id==EditorInfo.IME_ACTION_SEARCH){submit.run();return true;}return false;});
         body.addView(row,new LayoutParams(-1,-2));
-        note("在已加载的影视目录、收藏及最近打开中搜索。全站结果由优酷官方搜索提供。");
+        note("搜索影视名称，或查看已加载目录中的匹配内容。");
         if(!query.isEmpty()){
             String q=query.toLowerCase(Locale.ROOT);
             LinkedHashMap<String,TitleItem> matches=new LinkedHashMap<>();
             List<TitleItem> all=new ArrayList<>(index.values());all.addAll(library.items("favorites"));all.addAll(library.items("recent"));
             for(TitleItem x:all)if(x.name.toLowerCase(Locale.ROOT).contains(q))matches.put(x.url,x);
+            action("优酷全站搜索",()->host.searchWeb(query));
+            if(query.equals(remoteQuery)&&!remoteResults.isEmpty()){
+                heading("优酷网页影视结果");grid(remoteResults.subList(0,Math.min(60,remoteResults.size())));
+            }
             heading("本地目录结果");
-            if(matches.isEmpty())note("未找到匹配影视");else grid(new ArrayList<>(matches.values()).subList(0,Math.min(60,matches.size())));
-            action("优酷全站搜索",()->host.web(TvRoutes.search(query)));
+            if(matches.isEmpty())note("暂无本地匹配");else grid(new ArrayList<>(matches.values()).subList(0,Math.min(60,matches.size())));
         }
+    }
+    void showRemoteSearch(String term,List<TitleItem> results){
+        if(closed||selectedTab!=2||!query.equals(term)||results.isEmpty())return;
+        remoteQuery=term;remoteResults=new ArrayList<>(results);begin(2);search();tabs[2].requestFocus();
     }
     private void favorites(){
         heading("我的收藏");List<TitleItem> favorites=library.items("favorites");
