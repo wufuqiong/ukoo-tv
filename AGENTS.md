@@ -13,3 +13,5 @@
 - 最新 0.6.2 根据 0.6.1 真机反馈修复；先读 docs/device-fixes-0.6.2.md 和 docs/test-report.md 最新章节。按该文档执行针对性复测，不重做已失败的仅宽视口方案，不绕过优酷验证。实际代码与设备结果分开记录。
 
 - 0.7.0 起暂停面向所有者的完整真机验收。先读 docs/upstream-parity-review.md；解决目录、搜索、官方登录和基础播放器的可用性门槛，再进入统一验收。构建/离线逻辑测试可先执行，不能用测试通过或菜单存在代替真实功能可用。不得绕过服务拒绝、验证或会员权限。
+
+- Stage 2: docs/foundation-stage2.md describes optional isolated :engineprobe system/X5 diagnostics and public-data preflight. Production remains 0.7.0; do not add the experimental SDK to :ukoo or install probes without preflight/review and permission. No new owner-led acceptance until actual foundation gates pass.

@@ -244,3 +244,6 @@ Mac mini 经 ADB 使用一致的签名从 0.2.0（versionCode 2）覆盖安装�
 
 ## 0.7.0 — upstream parity source changes (NOT READY FOR DEVICE ACCEPTANCE)
 Owner requested fixing basic capabilities before further testing. See [upstream-parity-review.md](upstream-parity-review.md) for comparison, code changes, 12 offline mock DOM assertions and unresolved foundation blockers. 0.7.0 build/device checks NOT RUN; 0.6.2 observed directory and login failures preserved. No new owner-led test requested.
+
+## Stage 2 — foundation diagnostics (not production acceptance)
+See [foundation-stage2.md](foundation-stage2.md). 14 independent Java probe-policy assertions and 10 Python fixture assertions passed. One direct 360 request unreachable in current environment; prior catalogue 403 and login block remain. No Android compile, APK install, X5 init, actual rendering/decoding or user test performed.

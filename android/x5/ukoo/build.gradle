@@ -30,4 +30,6 @@ android {
 }
 dependencies {
     testImplementation libs.junit
+    // Android's stub org.json is not executable in plain JVM tests.
+    testImplementation 'org.json:json:20240303'
 }

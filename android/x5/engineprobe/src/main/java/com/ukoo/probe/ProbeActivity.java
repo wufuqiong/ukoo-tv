@@ -33,7 +33,7 @@ public final class ProbeActivity extends Activity {
         root.addView(info);
         LinearLayout row=new LinearLayout(this);root.addView(row,new LinearLayout.LayoutParams(-1,dp(52)));
         start=button(row,"初始化",()->consent());fixture=button(row,"本地自检",()->{
-            if(browser!=null){status.setText("加载本地测试页");browser.fixture(ProbeFixture.HTML);}
+            if(browser!=null){try{status.setText("加载本地测试页");browser.fixture(ProbeFixture.html(this));}catch(java.io.IOException e){status.setText("本地视频样本读取失败");}}
         });
         home=button(row,"优酷首页",()->load(ProbePolicy.HOME));
         search=button(row,"搜索样例",()->load(ProbePolicy.SEARCH));

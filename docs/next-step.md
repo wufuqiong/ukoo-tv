@@ -173,3 +173,6 @@ Read docs/device-fixes-0.6.2.md FIRST. The 0.6.1 Mac mini build and device findi
 
 ## Current priority — foundation recovery 0.7.0
 [Upstream parity review](upstream-parity-review.md) supersedes the prior retest request. Owner reported 0.6.2 is not suitable for testing. Source fixes are committed; real catalogue and official login are still blockers. No broad device acceptance until the foundation gates in the review are satisfied. Use local build/fixture tests first, then developer-led focused physical-device smoke only when authorized, and retain historical results.
+
+## Stage 2 — foundation diagnostics
+Read [foundation-stage2.md](foundation-stage2.md). Optional isolated engine APKs and data preflight now implemented; run developer build and offline/data checks first. Production remains 0.7.0 and is not ready for broad acceptance. Catalogue and login remain blocked; no device tests were run here.
