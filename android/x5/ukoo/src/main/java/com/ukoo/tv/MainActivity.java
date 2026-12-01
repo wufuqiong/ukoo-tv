@@ -283,7 +283,7 @@ public final class MainActivity extends Activity {
     private boolean officialPlayer(){return browser!=null&&pageReady&&!failed&&YoukuControls.playerHost(browser.getUrl());}
     private void showPlaybackControls(){
         if(!officialPlayer()){notice(R.string.native_player_unavailable);return;}
-        if(!playbackIntent){playbackIntent=true;autoFitAttempts=0;}scheduleAutoFit(0);
+        if(!playbackIntent||autoFitAttempts>=MAX_AUTO_FIT_ATTEMPTS){playbackIntent=true;autoFitAttempts=0;}scheduleAutoFit(0);
         officialFullscreenKeys=false;setMouseMode(false);playerPanel.bringToFront();
         playerPanel.open(activeTitle==null?null:activeTitle.name);renderPlayerPanel();
         schedulePlayback(0);
@@ -342,6 +342,8 @@ public final class MainActivity extends Activity {
         WebView current=browser;
         if(officialTheater&&officialPlayer())current.evaluateJavascript(YoukuControls.bind(current.getUrl(),YoukuControls.WEB_FULL),null);
         leaveTheater();restoreNavFocus();refitAfterLayout();
+        if(current!=null&&!displayRestored){int g=navigationGeneration;String url=current.getUrl();
+            current.postDelayed(()->{if(sameOfficial(current,g,url)&&!theaterMode&&fullscreen==null&&!displayRestored)fitVideo(false);},350);}
     }
     private void refitAfterLayout(){
         stopAutoFit();autoFitDone=false;autoFitAttempts=0;
@@ -986,7 +988,7 @@ public final class MainActivity extends Activity {
             +"\n根布局："+root.getWidth()+" × "+root.getHeight()
             +"\n网页容器："+browserFrame.getWidth()+" × "+browserFrame.getHeight()
             +"\n全屏容器："+(fullscreen==null?"未进入":fullscreen.getWidth()+" × "+fullscreen.getHeight())
-            +"\n沉浸显示："+theaterMode+" / 自动适屏："+autoFitDone
+            +"\n沉浸显示："+theaterMode+" / 适屏已尝试："+autoFitDone
             +"\n页面类型："+(browser==null?"无":ResumePolicy.key(browser.getUrl())!=null?"标准剧集":NavigationPolicy.allowsPlayerPage(browser.getUrl())?"其他官方播放域页面":"官方网页")
             +"\nJava 堆使用："+((runtime.totalMemory()-runtime.freeMemory())/1048576)+" MiB"
             +"\n页面："+pageState+"\n异常："+failure
