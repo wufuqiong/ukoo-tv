@@ -12,6 +12,7 @@
 /app/debug
 /app/build/
 /ukoo/build/
+/engineprobe/build/
 captures
 .externalNativeBuild
 .cxx
