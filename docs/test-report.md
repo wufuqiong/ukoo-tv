@@ -141,3 +141,66 @@ Mac mini 下载的 `PKG6.7220` 国行固件 ZIP 大小与索尼公布的 1,399,7
 1. 索尼中国的 `PKG6.7220.****CNA` 升级名单已确认包含 `KD-55X7000D`。所有者提供的同批购入参考电视画面显示 Android 9、内部构建 672201。按官方 USB 流程升级待测电视后，重新读取其 API 和 WebView 再从 T01 复验。[索尼中国 KD-55X7000D 固件升级](https://service.sony.com.cn/content/casch/download/firm/00000026.html)
 2. 后续真机复验使用已验证基础功能的 Android 9 索尼电视，其 WebView 为 66.0.3359.158。原 Android 8 电视的安装及固件更新问题按上文记录。
 3. UI 更新后，按 [设计文档](design-doc.md#qr-sign-in-acceptance-on-sony-tv) 和 [交接清单](next-step.md#4-test--sony-real-device-installation) 复验。T05 通过后检查会话持久化和已授权 VIP 内容。完成测试后，在电视上关闭 ADB 调试。
+
+## 0.6.1 — Final Review 后 Mac mini 构建和 Sony 真机复验
+
+- 日期：2026-11-30 至 2026-12-01（UTC+8）
+- 构建和测试源码：`f206aba987ee4b2f7bfa457a0cff358bff820ee0`（`main` 快进至远端最新提交）
+- 工具：Mac mini / macOS 27.2.1（26B131）/ arm64；Corretto 17.0.21.1+2；Gradle 8.7 / AGP 8.6.0；Android Platform 34 rev. 3 / Build Tools 34.0.0 / Platform Tools 37.0.3 / ADB 1.0.41
+- 设备：Sony BRAVIA 4K GB（所有者说明为同款 `KD-55X7000D`），国行 `BRAVIA_ATV2_CN`，Android 9 / API 28 / 672201，安全补丁 2022-01-05，WebView `com.google.android.webview` 66.0.3359.158。实测逻辑渲染尺寸 1920×1080。
+- 历史 0.2.0 结果保留在上面。本节记录 0.6.1 的独立执行结果。
+
+### 构建、单测及 APK 检查
+
+| 检查 | 结果与证据 |
+|---|---|
+| `bash gradlew --version`、`bash gradlew projects --console=plain` | 退出 0，只有 `:ukoo` 模块 |
+| `bash gradlew :ukoo:testDebugUnitTest :ukoo:assembleDebug :ukoo:lintDebug --rerun-tasks --stacktrace --console=plain` | 退出 0，47 项任务实际执行 |
+| JUnit XML | 8 个测试类，**20 通过、0 失败、0 错误、0 跳过**。CatalogPolicy 4、EpisodeOrder 2、NavigationPolicy 2、Phase2Policy 2、PlayerPageGuard 2、PosterDiskCache 2、ResumePolicy 3、TvRoutes 3。 |
+| Android Lint | **0 错误、21 警告**。12 项闲置资源、3 项文本拼接、2 项工具预览构造器、1 项 API 33+ 返回属性、1 项 TV 矢量横幅尺寸、1 项固定横屏、1 项 WebView JavaScript。两项构造器警告来自只以代码构造的视图。WebView JavaScript 用于官方页面与播放器，已复核安全限制。未抑制警告。 |
+| APK | `android/x5/ukoo/build/outputs/apk/debug/ukoo-debug.apk`，164,943 字节，SHA-256 `09e3f9d86721fd09d3bc9558b5716647ad3bb794c9a4d33e0416704a48617354` |
+| 签名 | `apksigner verify --verbose --print-certs` 退出 0，APK v2，单个现有 Android Debug RSA 2048 签名，证书 SHA-256 `76def85afe0e74b0543b7ca943aa16e089ac6947a816d29023f296bba61c213e`，与 0.2.0 一致 |
+| Manifest / 权限 | `com.ukoo.tv`，0.6.1（7），min 28 / target 34 / compile 34。横屏 `MainActivity` 是唯一应用组件，包含 TV Launcher，触屏可选，仅请求 `INTERNET`。 |
+| 安全 / 打包 | 明文和备份关闭，APK XML 使用系统 CA 并包含数据迁移排除规则。复核 WebView 的 TLS 错误取消、文件/内容访问关闭、禁止混合内容及调试。两个 DEX 含 144 个 Ukoo 类描述符，APK 未含旧 X5、更新器、LAN 服务或可执行资源。 |
+
+构建另有 AGP / SDK XML v3 与 v4 的工具版本警告，以及 Java 弃用 API 编译提示。本轮构建未出现需要修正的编译错误。
+
+### Sony 真机验收
+
+Mac mini 经 ADB 使用一致的签名从 0.2.0（versionCode 2）覆盖安装到 0.6.1（7）。`adb install -r` 返回 `Success`，Leanback 入口可解析，启动返回 `Status: ok`，前台 Activity 和版本均已核对。较早的 ADB transport 变为 `offline`，用 SSH 会话内单独的前台 ADB 服务恢复后继续。排查裁切时测试过仅启用 WebView 宽视口和适宽的候选版（SHA-256 `cb2f455e1c4099990342e8b6f1b7acce313be6935fc8cfcf5cef3083892f9f46`），全量重跑仍为 20 项通过、Lint 0 错误及 21 警告。候选版完成 APK 检查并覆盖安装后，所有者确认网页内和全屏仍裁切。已撤回这两行改动，对同一基线源码再次完整构建、验签并覆盖安装（164,947 字节，SHA-256 `099d74f04ec5f2854e05fe2cabf07c2f377720700e1122d77702f189572cddef`，同一证书）。[Android WebView 适宽设置说明](https://developer.android.com/reference/android/webkit/WebSettings#setLoadWithOverviewMode(boolean))
+
+| 项目 | 状态 | 实测或缺口 |
+|---|---|---|
+| T01 安装、启动、原生首页 | **PASS** | 真机覆盖安装与 Leanback 启动通过。 |
+| T01 六个原生标签、1080p 边距 | **PASS** | 真机画面及可访问性树包含首页、分类、搜索、收藏、账号、设置，检查了顶栏和分类页可见边距。 |
+| T01 4K 独立渲染 | **NOT RUN** | 当前设备 ADB 渲染尺寸为 1920×1080。 |
+| T02 官方 HTTPS 首页 | **PASS** | 从原生设置打开官方站，WebView 出现可识别的优酷品牌内容。 |
+| T02 无效证书 | **NOT RUN** | 静态 TLS 取消逻辑及网络配置已检查，真机未制造无效证书。 |
+| T03 遥控基础操作 | **PASS / FAIL** | ADB 在已启动的原生界面发送方向键，焦点从「首页」到「分类」，OK 进入分类。官方视频能被打开。网页登录的按住拖动超出现有遥控鼠标能力，详见 T05。 |
+| 影视目录与六个分类 | **BLOCKED** | 六个分类均无原生卡片，均显示「影视目录暂不可用」及官方回退入口。Mac mini 以相同匿名参数及请求头访问公开目录入口，六项均返回 HTTP 403。保留现有官方回退和安全边界。 |
+| 目录重试、官方回退 | **PASS / NOT RUN** | 真机点击「重试」后复现目录错误且回退入口仍在，点击回退打开 WebView。官方分类内的内容正确性和返回后的焦点恢复未确认。 |
+| 目录滚动、分页及海报缓存 | **NOT RUN** | 原生目录没有可用数据，无法执行设备侧滚动、分页和缓存复验。缓存 JUnit 测试已通过。 |
+| 原生搜索输入与一次提交 | **PASS** | 输入公开关键词 `CCTV`，只按一次搜索即打开官方搜索 WebView。 |
+| 官方结果与原生映射 | **BLOCKED** | 官方搜索 WebView 显示「请验证后继续」，未返回可核对的结果。原生结果映射未执行。 |
+| 详情、收藏、最近打开及返回焦点 | **NOT RUN** | 收藏和最近打开页面可显示；未取得原生影视卡片，未执行详情、收藏增删及返回焦点复验。 |
+| T04 官方免费视频 | **PASS / FAIL** | 所有者确认官方免费片能播放，报告网页内和全屏均裁切、主观清晰度低。真机画面确认网页内播放器下缘超出可见区域。暂停、进度、音频及完整全屏操作未逐项确认。 |
+| 播放控制面板、焦点、倍速、官方清晰度/字幕 | **NOT RUN** | 未验证焦点范围、倍速和官方清晰度及字幕入口。 |
+| 原生选集、显式下一集及异常剧集回退 | **NOT RUN** | 未验证原生选集、明确后继和无法识别剧集时的官方回退。 |
+| 单次连播、快速切换、后台停止与取消回归 | **NOT RUN** | 未验证播放中的快速切换、单次连播、切后台停止及相应取消条件。 |
+| 正片进度、精确恢复、历史与完成项移除 | **NOT RUN** | 未验证正片进度记录、恢复、拒绝其他标题及完成项移除。 |
+| T05 原生扫码入口 | **PASS** | 账号页显示「扫码登录」和「官方账号中心」。 |
+| T05 真实官方扫码登录 | **BLOCKED** | 所有者点「扫码登录」后先看到「打不开网页」，随后看到了服务提供方的「滑动验证」。当前遥控鼠标只能点击，无法按住拖动。Mac mini 匿名访问官方账号入口返回 HTTP 200。所有者计划用实体鼠标自行操作，尚无完成验证或扫码成功的结果。 |
+| T06 退出重开、进程重启及电视重启后的会话 | **NOT RUN** | 扫码登录未完成，未验证官方会话。 |
+| T07 已获授权 VIP 视频 | **NOT RUN** | 未验证官方登录及设备权益，未测试授权 VIP 片源。 |
+| T08 清晰度、音频与解码诊断 | **BLOCKED / NOT RUN** | 在所播放免费片上，诊断显示「当前不是优酷播放页面」，未取得可信解码尺寸。官方清晰度菜单和音频专项未执行。 |
+| T09 断网与恢复重试 | **NOT RUN** | 未做受控网络中断、恢复及重试。 |
+| T10 连续 30–60 分钟、卡顿与内存快照 | **NOT RUN** | 未执行受控的 30–60 分钟计时播放或内存快照。 |
+| T11 清除本地登录 | **NOT RUN** | 未执行涉及所有者会话的清除及重新登录测试。 |
+| T12 登录兼容模式 | **NOT RUN** | 未开启兼容模式，未验证退出后还原。当前主要阻塞是服务挑战及遥控器拖动。 |
+
+### 问题与结论
+
+- 实际发现目录 HTTP 403、搜索需要提供方验证、播放裁切和主观低清晰度、播放诊断未识别当前页，以及遥控器无法拖动登录验证控件。宽视口候选处理经真机复测无效，已撤回。本轮没有经实测证实有效的应用代码修复。
+- 构建、签名及静态安全检查通过。Android 9 电视基本启动、原生 UI 和官方免费片能播放；完整验收仍有失败和阻塞项。后续优先复验官方播放画面适配、服务验证和遥控交互，再补齐账号和播放器回归项目。
+
+本次未执行模拟器测试，未收集二维码、凭据、登录地址或媒体地址。
