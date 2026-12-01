@@ -90,6 +90,7 @@ public final class MainActivity extends Activity {
     private int rejectedTlsResources;
     private String pendingTopUrl;
     private boolean fitRequested,displayRestored,theaterMode;
+    private int qualityRequestId;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -281,6 +282,7 @@ public final class MainActivity extends Activity {
         schedulePlayback(0);
     }
     private void hidePlayerPanel(){
+        qualityRequestId++;
         if(!panelVisible())return;
         episodeRequestId++;
         if(episodeDialog!=null){episodeDialog.dismiss();episodeDialog=null;}
@@ -310,7 +312,7 @@ public final class MainActivity extends Activity {
             if(!sameOfficial(current,g,url))return;
             if(!YoukuControls.ok(raw)){
                 notice(R.string.native_player_unavailable);
-            }else if(YoukuControls.WEB_FULL.equals(action)){hidePlayerPanel();setMouseMode(false);enterTheater();}
+            }else if(YoukuControls.WEB_FULL.equals(action)){hidePlayerPanel();setMouseMode(false);if(theaterMode)leaveTheater();else enterTheater();}
             else if(YoukuControls.FULL.equals(action)){hidePlayerPanel();setMouseMode(false);}
             schedulePlayback(0);
         });
@@ -326,25 +328,26 @@ public final class MainActivity extends Activity {
     }
     private void showQuality(){
         if(!officialPlayer()){notice(R.string.native_player_unavailable);return;}
+        final int request=++qualityRequestId;
         WebView current=browser;int g=navigationGeneration;String url=current.getUrl();
         current.evaluateJavascript(YoukuControls.bind(url,YoukuControls.OPEN_QUALITY),raw->{
-            if(!sameOfficial(current,g,url))return;
-            current.postDelayed(()->readQuality(current,g,url,0),350);
+            if(!sameOfficial(current,g,url)||request!=qualityRequestId)return;
+            current.postDelayed(()->readQuality(current,g,url,request,0),350);
         });
     }
-    private void readQuality(WebView current,int g,String url,int attempt){
-        if(!sameOfficial(current,g,url))return;
+    private void readQuality(WebView current,int g,String url,int request,int attempt){
+        if(!sameOfficial(current,g,url)||request!=qualityRequestId)return;
         current.evaluateJavascript(YoukuControls.bind(url,YoukuControls.QUALITY_LIST),raw->{
-            if(!sameOfficial(current,g,url))return;
+            if(!sameOfficial(current,g,url)||request!=qualityRequestId)return;
             java.util.List<String> labels=YoukuControls.labels(raw);
             if(labels.isEmpty()){
-                if(attempt<2)current.postDelayed(()->readQuality(current,g,url,attempt+1),400);
+                if(attempt<2)current.postDelayed(()->readQuality(current,g,url,request,attempt+1),400);
                 else {notice(R.string.native_player_unavailable);hidePlayerPanel();if(fullscreen==null)setMouseMode(true);}
                 return;
             }
             String[] choices=labels.toArray(new String[0]);
             new AlertDialog.Builder(this).setTitle("官方画质")
-                .setItems(choices,(d,i)->{if(sameOfficial(current,g,url))officialControl(YoukuControls.quality(choices[i]));})
+                .setItems(choices,(d,i)->{if(sameOfficial(current,g,url)&&request==qualityRequestId)officialControl(YoukuControls.quality(choices[i]));})
                 .setNegativeButton(R.string.cancel,null).show();
         });
     }
@@ -640,6 +643,11 @@ public final class MainActivity extends Activity {
     private void restoreNavFocus() {
         (lastNavButton == null ? homeButton : lastNavButton).requestFocus();
     }
+    private void loginFromPlayer(){
+        if(!officialPlayer()){notice(R.string.native_player_unavailable);return;}
+        hidePlayerPanel();if(fullscreen!=null)exitFullscreen();leaveTheater();
+        officialControl(YoukuControls.LOGIN);setMouseMode(true);
+    }
     private void startQr() {
         openOfficial(NavigationPolicy.ACCOUNT,true,true);
     }
@@ -658,6 +666,7 @@ public final class MainActivity extends Activity {
         view.evaluateJavascript(OfficialLogin.OPEN_SCRIPT,result->{
             if (!qrRequested || destroyed || resetting || view!=browser || generation!=navigationGeneration || requestId!=qrRequestId) return;
             qrActionInFlight=false;
+            if ("\"challenge\"".equals(result)) {cancelQr();status.setText(R.string.qr_manual);status.setVisibility(View.VISIBLE);return;}
             if (OfficialLogin.opened(result)) {
                 cancelQr();
                 status.setText(R.string.qr_opened);
@@ -823,11 +832,12 @@ public final class MainActivity extends Activity {
     private void showVideoTools(){
         setMouseMode(false);
         new AlertDialog.Builder(this).setTitle("视频显示")
-            .setItems(new String[]{"适应屏幕","显示诊断","画质 / 字幕（官方控制）","恢复原始显示","优酷网页全屏","优酷播放器全屏"},(d,i)->{
+            .setItems(new String[]{"适应屏幕","显示诊断","画质 / 字幕（官方控制）","恢复原始显示","优酷网页全屏","优酷播放器全屏","登录优酷（当前页面）"},(d,i)->{
                 if(i==0){hidePlayerPanel();fitVideo();}else if(i==1)showDiagnostics();
                 else if(i==3){hidePlayerPanel();restoreVideoDisplay();}
                 else if(i==4){officialControl(YoukuControls.WEB_FULL);}
                 else if(i==5){officialControl(YoukuControls.FULL);}
+                else if(i==6){loginFromPlayer();}
                 else{hidePlayerPanel();if(fullscreen!=null){officialFullscreenKeys=true;fullscreen.requestFocus();notice(R.string.official_fullscreen_keys);}else setMouseMode(true);}
             }).setNegativeButton(R.string.cancel,null).show();
     }
@@ -995,7 +1005,13 @@ public final class MainActivity extends Activity {
         if(panelVisible()){hidePlayerPanel();return;}
         if (!webMode) { if(!nativeTv.back())super.onBackPressed(); return; }
         if (fullscreen != null) { exitFullscreen(); return; }
-        if(theaterMode){leaveTheater();restoreNavFocus();return;}
+        if(theaterMode){
+            // The official web-fullscreen control is a toggle. Restore app chrome even if
+            // the provider no longer exposes the control; the viewer can then leave the page.
+            WebView current=browser;
+            if(officialPlayer())current.evaluateJavascript(YoukuControls.bind(current.getUrl(),YoukuControls.WEB_FULL),null);
+            leaveTheater();restoreNavFocus();return;
+        }
         cancelPublicSearch();
         if (qrRequested) { cancelQr(); updateStatus(); }
         if (mouseMode) { setMouseMode(false); restoreNavFocus(); return; }

@@ -357,8 +357,10 @@ final class NativeTvView extends LinearLayout {
         source.search(term,(items,failed)->{
             if(closed||g!=generation||selectedTab!=2||!term.equals(query))return;
             loading=false;body.removeView(pending);
-            if(failed){note("影视索引不可用，请使用优酷官方搜索。");return;}
-            if(items.isEmpty()){note("未找到可识别的优酷影视链接");return;}
+            if(failed||items.isEmpty()){
+                remoteQuery=term;remoteResults=new ArrayList<>();begin(2);search();tabs[2].requestFocus();
+                note(failed?"影视索引不可用，请使用优酷官方搜索。":"未找到可识别的优酷影视链接");return;
+            }
             showRemoteSearch(term,items);
         });
     }

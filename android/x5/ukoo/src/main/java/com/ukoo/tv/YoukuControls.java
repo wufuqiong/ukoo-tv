@@ -47,6 +47,13 @@ final class YoukuControls {
         String rate=PlaybackRate.value(index);if(rate==null)return null;
         return MEDIA+"v.playbackRate="+rate+";return Math.abs(v.playbackRate-"+rate+")<0.01?'ok':'unavailable';";
     }
+    static final String LOGIN=
+        "if(/请验证后继续|滑动验证|安全验证/.test((document.body&&document.body.innerText||'').slice(0,4000)))return 'unavailable';"
+        +"var box=document.getElementById('alibaba-login-box');if(shown(box))return 'ok';"
+        +"var a=document.querySelectorAll('[data-spm=usercenter] img,.crmusercenter_avatar img'),e=null,n=0;"
+        +"for(var i=0;i<a.length;i++){var t=a[i].getAttribute('title')||a[i].getAttribute('alt')||'';"
+        +"if(shown(a[i])&&/^(登录|点击登录|立即登录|扫码登录)$/.test(t)){e=a[i];n++;}}"
+        +"if(n!==1)return 'unavailable';e.click();return 'ok';";
     static final String WEB_FULL="return clickOne('#webfullscreen-icon')?'ok':'unavailable';";
     static final String FULL="return clickOne('#fullscreen-icon')?'ok':'unavailable';";
     static final String OPEN_QUALITY="return clickOne('[com=quality]')?'ok':'unavailable';";

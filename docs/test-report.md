@@ -241,3 +241,6 @@ Mac mini 经 ADB 使用一致的签名从 0.2.0（versionCode 2）覆盖安装�
 构建未发现需要修复的编译问题。本轮未使用模拟器，未采集账号、二维码、完整登录或媒体地址。
 
 下一轮优先在同一条免费片上比较适屏前后和恢复原显示的效果，分别记录网页内、全屏以及解码尺寸。优酷官方验证通过后，再补测会话持久化和获授权的 VIP 播放。
+
+## 0.7.0 — upstream parity source changes (NOT READY FOR DEVICE ACCEPTANCE)
+Owner requested fixing basic capabilities before further testing. See [upstream-parity-review.md](upstream-parity-review.md) for comparison, code changes, 12 offline mock DOM assertions and unresolved foundation blockers. 0.7.0 build/device checks NOT RUN; 0.6.2 observed directory and login failures preserved. No new owner-led test requested.

@@ -12,6 +12,7 @@ final class OfficialLogin {
         "(function(){try{"
         + "if(location.protocol!=='https:'||location.hostname!=='www.youku.com'||"
         + "!/^\\/ku\\/usc\\/index\\/?$/.test(location.pathname))return 'unavailable';"
+        + "if(/请验证后继续|滑动验证|安全验证/.test((document.body&&document.body.innerText||'').slice(0,4000)))return 'challenge';"
         + "function visible(e){if(!e)return false;var r=e.getBoundingClientRect();"
         + "var s=window.getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none';}"
         + "var box=document.getElementById('alibaba-login-box');"

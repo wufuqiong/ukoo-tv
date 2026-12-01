@@ -67,3 +67,6 @@ See [final-review.md](final-review.md) for current review findings and acceptanc
 
 ## 0.6.2 real-device feedback
 The 0.6.1 test revealed HTTP 403 directory, provider verification blocks, crop/quality and missing diagnostics. See device-fixes-0.6.2.md for source changes and next targeted verification. Keep actual WebView identity and all security controls.
+
+## 0.7.0 upstream parity and foundation recovery
+See [upstream-parity-review.md](upstream-parity-review.md). The official provider control adapter and separate basic media control path address architectural gaps. Independent 360 metadata search is explicitly labeled and unverified live. X5 is a separate feasibility investigation, not an included dependency. Catalogue/login acceptance remain blocked; freeze advanced work.

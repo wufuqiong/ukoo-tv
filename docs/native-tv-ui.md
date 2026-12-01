@@ -63,3 +63,6 @@ See [final-review.md](final-review.md), the authoritative current version, revie
 
 ## 0.6.2 device feedback iteration
 See [device-fixes-0.6.2.md](device-fixes-0.6.2.md) for the current source fixes and targeted real-device verification. Native directory is provider-blocked in the 0.6.1 test; use explicit normal official browsing/import fallback. Video fit, diagnostics and manual drag remain pending real-device verification.
+
+## 0.7.0 foundation recovery
+See [upstream-parity-review.md](upstream-parity-review.md). Native basic playback control no longer depends on bookmark eligibility; upstream official control selectors, theater layout and explicit 360 metadata search restored with security boundaries. Real directory and login remain blocked; do not request full device acceptance.

@@ -170,3 +170,6 @@ Latest iteration adds compact controls, native numbered episode grid, playback s
 
 ## Current handoff — 0.6.2 retest fixes
 Read docs/device-fixes-0.6.2.md FIRST. The 0.6.1 Mac mini build and device findings are now in test-report.md; this iteration fixes code paths based on real feedback. Use the existing Mac mini and signing, build and run the focused retest in that document. 16 independent Java assertions passed; no Android build/device result yet for 0.6.2. Provider refusal and verification remain unresolved; no access bypass. Preserve all historical failures and record actual new results.
+
+## Current priority — foundation recovery 0.7.0
+[Upstream parity review](upstream-parity-review.md) supersedes the prior retest request. Owner reported 0.6.2 is not suitable for testing. Source fixes are committed; real catalogue and official login are still blockers. No broad device acceptance until the foundation gates in the review are satisfied. Use local build/fixture tests first, then developer-led focused physical-device smoke only when authorized, and retain historical results.
