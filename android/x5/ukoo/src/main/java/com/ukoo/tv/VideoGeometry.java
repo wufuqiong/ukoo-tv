@@ -30,12 +30,18 @@ final class VideoGeometry {
             +"if(r.width>0&&/hidden|clip|scroll|auto/.test(s.overflowX))w=Math.min(w,r.width);"
             +"if(r.height>0&&/hidden|clip|scroll|auto/.test(s.overflowY))h=Math.min(h,r.height);}"
             +"if(w<40||h<30)return '{}';var k=Math.min(w/v.videoWidth,h/v.videoHeight);"
+            +"if(!v.__ukooDisplayBefore){var keys=['object-fit','width','height','max-width','max-height'],old=[];for(var i=0;i<keys.length;i++)old.push([keys[i],v.style.getPropertyValue(keys[i]),v.style.getPropertyPriority(keys[i])]);v.__ukooDisplayBefore=old;}"
             +"v.style.setProperty('object-fit','contain','important');"
             +"v.style.setProperty('width',Math.floor(v.videoWidth*k)+'px','important');"
             +"v.style.setProperty('height',Math.floor(v.videoHeight*k)+'px','important');"
             +"v.style.setProperty('max-width','100%','important');v.style.setProperty('max-height','100%','important');"
             +"try{v.scrollIntoView({block:'center',inline:'center'});}catch(e){v.scrollIntoView(false);}"
             +SNAPSHOT+"}catch(e){return '{}';}})()";
+    }
+    static String restore(String host,String path){
+        return "(function(){try{if(location.hostname!=="+JSONObject.quote(host)+"||location.pathname!=="+JSONObject.quote(path)+")return 'unavailable';"
+            +"if(location.protocol!=='https:'||!(location.hostname==='youku.com'||/\\.youku\\.com$/.test(location.hostname))||(location.port&&location.port!=='443'))return 'unavailable';"
+            +"var a=document.querySelectorAll('video');for(var i=0;i<a.length;i++){var v=a[i],old=v.__ukooDisplayBefore;if(!old)continue;for(var j=0;j<old.length;j++){if(old[j][1])v.style.setProperty(old[j][0],old[j][1],old[j][2]);else v.style.removeProperty(old[j][0]);}delete v.__ukooDisplayBefore;}return 'ok';}catch(e){return 'unavailable';}})()";
     }
     static JSONObject parse(String raw){
         if(raw==null||raw.length()>2000)return null;

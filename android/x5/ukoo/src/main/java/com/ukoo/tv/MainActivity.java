@@ -86,7 +86,9 @@ public final class MainActivity extends Activity {
     private boolean mouseConfirmDown;
     private long mouseConfirmAt;
     private int[] lastVideoDimensions;
-    private int fitGeneration=-1;
+    private int fitGeneration=-1,diagnosticId;
+    private int rejectedTlsResources;
+    private boolean fitRequested,displayRestored;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -134,7 +136,7 @@ public final class MainActivity extends Activity {
             @Override public void speed(){showSpeed();}
             @Override public void next(){findNext(false);}
             @Override public void autoNext(){if(autoTarget!=null){cancelAutoNext();renderPlayerPanel();}else findNext(true);}
-            @Override public void official(){officialFullscreenKeys=fullscreen!=null;hidePlayerPanel();if(fullscreen==null)setMouseMode(true);else notice(R.string.official_fullscreen_keys);}
+            @Override public void official(){showVideoTools();}
             @Override public void bookmark(){toggleTracking();}
             @Override public void resume(){resumeBookmark();}
             @Override public void close(){hidePlayerPanel();}
@@ -263,7 +265,7 @@ public final class MainActivity extends Activity {
     }
     private void invalidatePage(){
         pageReady=false;navigationGeneration++;loadRequestId++;episodeRequestId++;
-        cancelPointerGesture();lastVideoDimensions=null;fitGeneration=-1;
+        cancelPointerGesture();lastVideoDimensions=null;fitGeneration=-1;fitRequested=false;displayRestored=false;diagnosticId++;rejectedTlsResources=0;
         if(episodeDialog!=null){episodeDialog.dismiss();episodeDialog=null;}
     }
     private boolean panelVisible(){return playerPanel!=null&&playerPanel.getVisibility()==View.VISIBLE;}
@@ -454,7 +456,7 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 if(view!=browser||destroyed)return;
-                cancelPointerGesture();lastVideoDimensions=null;fitGeneration=-1;
+                cancelPointerGesture();lastVideoDimensions=null;fitGeneration=-1;fitRequested=false;displayRestored=false;diagnosticId++;rejectedTlsResources=0;
                 pageReady=false;navigationGeneration++;episodeRequestId++;
                 hidePlayerPanel();stopPlaybackPolling();stopTracking();
                 qrActionInFlight=false;
@@ -479,7 +481,10 @@ public final class MainActivity extends Activity {
             @Override public void onReceivedSslError(WebView view,SslErrorHandler handler,SslError error) {
                 handler.cancel();
                 if(view!=browser||destroyed)return;
-                markFailure("TLS 证书验证失败",R.string.tls_error);
+                String rejected=error.getUrl();
+                // All certificate failures are canceled; a failed subresource does not establish top-level failure.
+                if(rejected!=null&&(rejected.equals(view.getUrl())||(!pageReady&&rejected.equals(lastWebUrl))))markFailure("TLS 证书验证失败",R.string.tls_error);
+                else rejectedTlsResources++;
             }
             @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error) {
                 if (view==browser&&!destroyed&&request.isForMainFrame()) markFailure("网络错误 " + error.getErrorCode(),R.string.load_error);
@@ -552,6 +557,15 @@ public final class MainActivity extends Activity {
                 root.setBackgroundColor(Color.BLACK);
                 root.addView(view,new FrameLayout.LayoutParams(-1,-1));
                 view.requestFocus();
+                final int g=navigationGeneration;final String url=owner.getUrl();
+                if(!displayRestored&&NavigationPolicy.allows(url)){
+                    if(fitRequested&&lastVideoDimensions!=null&&fitGeneration==g)view.post(()->{if(fullscreen==view&&g==navigationGeneration&&!displayRestored)fitFullscreen(lastVideoDimensions,false);});
+                    owner.evaluateJavascript(VideoGeometry.READ,raw->{
+                        if(destroyed||owner!=browser||fullscreen!=view||g!=navigationGeneration||displayRestored||!url.equals(owner.getUrl()))return;
+                        int[] dims=VideoGeometry.dimensions(VideoGeometry.parse(raw));
+                        if(dims!=null){lastVideoDimensions=dims;fitGeneration=g;fitFullscreen(dims,false);}
+                    });
+                }
             }
             @Override public void onHideCustomView() { if(owner==browser)exitFullscreen(); }
         });
@@ -754,10 +768,10 @@ public final class MainActivity extends Activity {
     private void showVideoTools(){
         setMouseMode(false);
         new AlertDialog.Builder(this).setTitle("视频显示")
-            .setItems(new String[]{"适应屏幕","显示诊断","恢复官方控制"},(d,i)->{
-                if(i==0)fitVideo();else if(i==1)showDiagnostics();
-                else if(fullscreen!=null){officialFullscreenKeys=true;fullscreen.requestFocus();}
-                else setMouseMode(true);
+            .setItems(new String[]{"适应屏幕","显示诊断","画质 / 字幕（官方控制）","恢复原始显示"},(d,i)->{
+                if(i==0){hidePlayerPanel();fitVideo();}else if(i==1)showDiagnostics();
+                else if(i==3){hidePlayerPanel();restoreVideoDisplay();}
+                else{hidePlayerPanel();if(fullscreen!=null){officialFullscreenKeys=true;fullscreen.requestFocus();notice(R.string.official_fullscreen_keys);}else setMouseMode(true);}
             }).setNegativeButton(R.string.cancel,null).show();
     }
     private void fitVideo(){
@@ -765,8 +779,9 @@ public final class MainActivity extends Activity {
         if(current==null||failed||!NavigationPolicy.allows(current.getUrl())){notice(R.string.fit_unavailable);return;}
         final int g=navigationGeneration;
         final String url=current.getUrl();
+        displayRestored=false;fitRequested=true;
         if(fullscreen!=null&&lastVideoDimensions!=null&&fitGeneration==g){
-            fitFullscreen(lastVideoDimensions);return;
+            fitFullscreen(lastVideoDimensions,true);return;
         }
         try{
             java.net.URI uri=new java.net.URI(url);
@@ -777,17 +792,26 @@ public final class MainActivity extends Activity {
                 int[] dims=VideoGeometry.dimensions(VideoGeometry.parse(raw));
                 if(dims==null){notice(R.string.fit_unavailable);return;}
                 lastVideoDimensions=dims;fitGeneration=g;
-                if(fullscreen!=null)fitFullscreen(dims);else notice(R.string.fit_applied);
+                if(displayRestored)return;
+                if(fullscreen!=null)fitFullscreen(dims,true);else notice(R.string.fit_applied);
             });
         }catch(Exception ignored){notice(R.string.fit_unavailable);}
     }
-    private void fitFullscreen(int[] dimensions){
-        View view=fullscreen;if(view==null)return;
+    private void restoreVideoDisplay(){
+        displayRestored=true;fitRequested=false;
+        if(fullscreen!=null)fullscreen.setLayoutParams(new FrameLayout.LayoutParams(-1,-1));
+        WebView current=browser;
+        if(current==null||!NavigationPolicy.allows(current.getUrl()))return;
+        try{java.net.URI uri=new java.net.URI(current.getUrl());current.evaluateJavascript(VideoGeometry.restore(uri.getHost(),uri.getRawPath()),null);}
+        catch(Exception ignored){}
+    }
+    private void fitFullscreen(int[] dimensions,boolean notify){
+        View view=fullscreen;if(view==null||dimensions==null)return;
         int[] size=VideoLayoutPolicy.fit(root.getWidth(),root.getHeight(),dimensions[0],dimensions[1]);
-        if(size==null){notice(R.string.fit_unavailable);return;}
+        if(size==null){if(notify)notice(R.string.fit_unavailable);return;}
         root.setBackgroundColor(Color.BLACK);
         view.setLayoutParams(new FrameLayout.LayoutParams(size[0],size[1],Gravity.CENTER));
-        view.requestLayout();notice(R.string.fit_applied);
+        view.requestLayout();if(notify)notice(R.string.fit_applied);
     }
     private void showDiagnostics() {
         String summary=diagnosticBase();
@@ -795,9 +819,11 @@ public final class MainActivity extends Activity {
         if(current==null||!NavigationPolicy.allows(current.getUrl())){
             showDiagnosticDialog(summary+"\n视频布局：没有打开官方网页");return;
         }
-        final int g=navigationGeneration;final String url=current.getUrl();
+        final int g=navigationGeneration,id=++diagnosticId;final String url=current.getUrl();
+        playbackHandler.postDelayed(()->{if(!destroyed&&resumedActivity&&current==browser&&g==navigationGeneration&&id==diagnosticId){diagnosticId++;showDiagnosticDialog(summary+"\n视频布局：网页未返回诊断（可能为独立播放器）");}},5000);
         current.evaluateJavascript(VideoGeometry.READ,raw->{
-            if(destroyed||!resumedActivity||current!=browser||g!=navigationGeneration||!url.equals(current.getUrl()))return;
+            if(destroyed||!resumedActivity||current!=browser||g!=navigationGeneration||id!=diagnosticId||!url.equals(current.getUrl()))return;
+            diagnosticId++;
             org.json.JSONObject geometry=VideoGeometry.parse(raw);
             int[] dims=VideoGeometry.dimensions(geometry);
             if(dims!=null){lastVideoDimensions=dims;fitGeneration=g;}
@@ -817,6 +843,7 @@ public final class MainActivity extends Activity {
             +"\n页面类型："+(browser==null?"无":ResumePolicy.key(browser.getUrl())!=null?"标准剧集":NavigationPolicy.allowsPlayerPage(browser.getUrl())?"其他官方播放域页面":"官方网页")
             +"\nJava 堆使用："+((runtime.totalMemory()-runtime.freeMemory())/1048576)+" MiB"
             +"\n页面："+pageState+"\n异常："+failure
+            +"\n被拒绝的 TLS 子资源："+rejectedTlsResources
             +"\n第三方 Cookie："+(compatibilityCookies?"本次运行允许":"默认禁止")
             +"\n会员权限：由优酷官方页面确认";
     }
@@ -870,7 +897,7 @@ public final class MainActivity extends Activity {
         if(hasWindowFocus()&&fullscreen!=null&&!panelVisible()&&(key==KeyEvent.KEYCODE_MENU||key==KeyEvent.KEYCODE_INFO)){
             if(event.getAction()==KeyEvent.ACTION_UP)showVideoTools();return true;
         }
-        if(hasWindowFocus()&&playerPage()&&!mouseMode&&!panelVisible()&&fullscreen!=null
+        if(hasWindowFocus()&&browser!=null&&!mouseMode&&!panelVisible()&&fullscreen!=null
             &&(key==KeyEvent.KEYCODE_MENU||key==KeyEvent.KEYCODE_INFO||
                (!officialFullscreenKeys&&(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER)))){
             if(event.getAction()==KeyEvent.ACTION_UP)showPlaybackControls();return true;

@@ -376,6 +376,7 @@ final class NativeTvView extends LinearLayout {
     private void accountScreen(){
         heading("优酷账号");
         action("扫码登录",host::signIn);action("官方账号中心",host::account);
+        action("从优酷首页登录",()->host.web(NavigationPolicy.HOME));
         note("使用手机优酷扫描官方二维码。");
         action("登录设置 / 清除登录",host::settings);
     }
