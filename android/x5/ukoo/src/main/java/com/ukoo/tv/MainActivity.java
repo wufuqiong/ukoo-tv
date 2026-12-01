@@ -90,7 +90,9 @@ public final class MainActivity extends Activity {
     private int rejectedTlsResources;
     private String pendingTopUrl;
     private boolean fitRequested,displayRestored,theaterMode;
-    private int qualityRequestId;
+    private int qualityRequestId,autoFitEpoch;
+    private boolean playbackIntent,officialTheater,autoFitDone;
+    private final Runnable autoFitProbe=()->probeAutoFit();
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -106,7 +108,7 @@ public final class MainActivity extends Activity {
         toolbar.setBackgroundColor(Color.rgb(18,25,35));
         homeButton = button(R.string.native_return, v -> returnToNative());
         button(R.string.native_player, v -> showPlaybackControls());
-        button(R.string.official_fullscreen, v -> officialControl(YoukuControls.WEB_FULL));
+        button(R.string.official_fullscreen, v -> toggleTheater());
         button(R.string.collect_titles, v -> importVisibleTitles());
         button(R.string.cursor, v -> setMouseMode(true));
         button(R.string.tv_more, v -> showTools());
@@ -269,15 +271,17 @@ public final class MainActivity extends Activity {
         return !destroyed&&resumedActivity&&playerPage()&&browser==view&&navigationGeneration==generation&&key!=null&&key.equals(ResumePolicy.key(view.getUrl()));
     }
     private void invalidatePage(){
+        stopAutoFit();playbackIntent=false;autoFitDone=false;
         leaveTheater();
         pendingTopUrl=null;pageReady=false;navigationGeneration++;loadRequestId++;episodeRequestId++;
         cancelPointerGesture();lastVideoDimensions=null;fitGeneration=-1;fitRequested=false;displayRestored=false;diagnosticId++;rejectedTlsResources=0;
         if(episodeDialog!=null){episodeDialog.dismiss();episodeDialog=null;}
     }
     private boolean panelVisible(){return playerPanel!=null&&playerPanel.getVisibility()==View.VISIBLE;}
-    private boolean officialPlayer(){return browser!=null&&!failed&&NavigationPolicy.allowsPlayerPage(browser.getUrl());}
+    private boolean officialPlayer(){return browser!=null&&pageReady&&!failed&&YoukuControls.playerHost(browser.getUrl());}
     private void showPlaybackControls(){
-        if(!playerPage()&&!officialPlayer()){showVideoTools();return;}
+        if(!officialPlayer()){notice(R.string.native_player_unavailable);return;}
+        playbackIntent=true;scheduleAutoFit(0);
         officialFullscreenKeys=false;setMouseMode(false);playerPanel.bringToFront();
         playerPanel.open(activeTitle==null?null:activeTitle.name);renderPlayerPanel();
         schedulePlayback(0);
@@ -313,19 +317,39 @@ public final class MainActivity extends Activity {
             if(!sameOfficial(current,g,url))return;
             if(!YoukuControls.ok(raw)){
                 notice(R.string.native_player_unavailable);
-            }else if(YoukuControls.WEB_FULL.equals(action)){hidePlayerPanel();setMouseMode(false);if(theaterMode)leaveTheater();else enterTheater();}
+            }else if(YoukuControls.WEB_FULL.equals(action)){hidePlayerPanel();setMouseMode(false);if(theaterMode)leaveTheater();else{officialTheater=true;enterTheater();}}
             else if(YoukuControls.FULL.equals(action)){hidePlayerPanel();setMouseMode(false);}
             schedulePlayback(0);
         });
     }
+    private void toggleTheater(){
+        if(!officialPlayer()){notice(R.string.native_player_unavailable);return;}
+        if(theaterMode){exitTheater();return;}
+        WebView current=browser;int g=navigationGeneration;String url=current.getUrl();
+        // App-owned immersive layout, independent of provider-specific fullscreen selectors.
+        current.evaluateJavascript(VideoGeometry.READ,raw->{
+            if(!sameOfficial(current,g,url))return;
+            if(VideoGeometry.dimensions(VideoGeometry.parse(raw))==null){notice(R.string.fit_unavailable);return;}
+            hidePlayerPanel();setMouseMode(false);playbackIntent=true;officialTheater=false;enterTheater();
+        });
+    }
+    private void exitTheater(){
+        WebView current=browser;
+        if(officialTheater&&officialPlayer())current.evaluateJavascript(YoukuControls.bind(current.getUrl(),YoukuControls.WEB_FULL),null);
+        leaveTheater();restoreNavFocus();refitAfterLayout();
+    }
+    private void refitAfterLayout(){
+        autoFitDone=false;
+        if(browser!=null)browser.post(()->{if(!destroyed&&webMode&&playbackIntent&&!displayRestored)scheduleAutoFit(250);});
+    }
     private void enterTheater(){
         if(fullscreen!=null||theaterMode)return;
         theaterMode=true;toolbar.setVisibility(View.GONE);progress.setVisibility(View.GONE);status.setVisibility(View.GONE);
-        if(browser!=null)browser.requestFocus();
+        if(browser!=null)browser.requestFocus();refitAfterLayout();
     }
     private void leaveTheater(){
         if(!theaterMode)return;
-        theaterMode=false;toolbar.setVisibility(View.VISIBLE);updateStatus();
+        theaterMode=false;officialTheater=false;toolbar.setVisibility(View.VISIBLE);updateStatus();
     }
     private void showQuality(){
         if(!officialPlayer()){notice(R.string.native_player_unavailable);return;}
@@ -515,6 +539,8 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 if(view!=browser||destroyed)return;
+                stopAutoFit();autoFitDone=false;
+                playbackIntent=playbackIntent||CatalogPolicy.video(url)!=null;
                 cancelPointerGesture();lastVideoDimensions=null;fitGeneration=-1;fitRequested=false;displayRestored=false;diagnosticId++;rejectedTlsResources=0;
                 leaveTheater();pendingTopUrl=url;pageReady=false;navigationGeneration++;episodeRequestId++;
                 hidePlayerPanel();stopPlaybackPolling();stopTracking();
@@ -558,7 +584,7 @@ public final class MainActivity extends Activity {
                     pageReady=true;
                     if(ResumePolicy.key(url)!=null&&activeTitle!=null&&!PlayerPageGuard.owns(selectedPlaybackUrl,url)){activeTitle=null;selectedPlaybackUrl=null;}
                     pageState = "页面已加载";
-                    updateStatus();
+                    updateStatus();scheduleAutoFit(500);
                     if (qrRequested && TvRoutes.isAccountPage(url)) attemptQr(view,navigationGeneration);
                     if(publicSearchQuery!=null&&PublicLinks.matchesSearch(url,publicSearchQuery)){
                         final int g=navigationGeneration,id=publicSearchId;
@@ -610,7 +636,7 @@ public final class MainActivity extends Activity {
                 if (owner!=browser||destroyed||!webMode||fullscreen != null) { callback.onCustomViewHidden(); return; }
                 hidePlayerPanel();officialFullscreenKeys=false;
                 setMouseMode(false);
-                fullscreen = view;
+                stopAutoFit();fullscreen = view;
                 fullscreenCallback = callback;
                 column.setVisibility(View.GONE);
                 root.setBackgroundColor(Color.BLACK);
@@ -746,6 +772,7 @@ public final class MainActivity extends Activity {
             status.setText(R.string.qr_wait);
             status.setVisibility(View.VISIBLE);
         }
+        playbackIntent=CatalogPolicy.video(url)!=null;
         pendingTopUrl=url;browser.loadUrl(url);
         homeButton.requestFocus();
         if (qr) {
@@ -848,21 +875,50 @@ public final class MainActivity extends Activity {
     private void showVideoTools(){
         setMouseMode(false);
         new AlertDialog.Builder(this).setTitle("视频显示")
-            .setItems(new String[]{"适应屏幕","显示诊断","画质 / 字幕（官方控制）","恢复原始显示","优酷网页全屏","优酷播放器全屏","登录优酷（当前页面）"},(d,i)->{
+            .setItems(new String[]{"适应屏幕","显示诊断","画质 / 字幕（官方控制）","恢复原始显示","沉浸播放","优酷播放器全屏","登录优酷（当前页面）","优酷网页全屏"},(d,i)->{
                 if(i==0){hidePlayerPanel();fitVideo();}else if(i==1)showDiagnostics();
                 else if(i==3){hidePlayerPanel();restoreVideoDisplay();}
-                else if(i==4){officialControl(YoukuControls.WEB_FULL);}
+                else if(i==4){toggleTheater();}
                 else if(i==5){officialControl(YoukuControls.FULL);}
                 else if(i==6){loginFromPlayer();}
+                else if(i==7){officialControl(YoukuControls.WEB_FULL);}
                 else{hidePlayerPanel();if(fullscreen!=null){officialFullscreenKeys=true;fullscreen.requestFocus();notice(R.string.official_fullscreen_keys);}else setMouseMode(true);}
             }).setNegativeButton(R.string.cancel,null).show();
+    }
+    private void stopAutoFit(){
+        autoFitEpoch++;playbackHandler.removeCallbacks(autoFitProbe);
+    }
+    private void scheduleAutoFit(long delay){
+        playbackHandler.removeCallbacks(autoFitProbe);
+        if(!destroyed&&resumedActivity&&webMode&&pageReady&&!failed&&browser!=null&&fullscreen==null
+            &&playbackIntent&&!displayRestored&&!autoFitDone)playbackHandler.postDelayed(autoFitProbe,delay);
+    }
+    private void probeAutoFit(){
+        WebView current=browser;
+        if(current==null||!resumedActivity||!webMode||!pageReady||failed||fullscreen!=null||!playbackIntent||displayRestored||autoFitDone)return;
+        String url=current.getUrl();if(!NavigationPolicy.allows(url))return;
+        int g=navigationGeneration,epoch=++autoFitEpoch;
+        try{
+            java.net.URI uri=new java.net.URI(url);
+            String script=VideoGeometry.fit(uri.getHost(),uri.getRawPath(),current.getWidth(),current.getHeight(),true);
+            if(script==null){scheduleAutoFit(1500);return;}
+            playbackHandler.postDelayed(()->{if(epoch==autoFitEpoch){autoFitEpoch++;scheduleAutoFit(2000);}},5000);
+            current.evaluateJavascript(script,raw->{
+                if(epoch!=autoFitEpoch||!sameOfficial(current,g,url)||displayRestored||fullscreen!=null)return;
+                autoFitEpoch++;
+                org.json.JSONObject geometry=VideoGeometry.parse(raw);
+                int[] dims=VideoGeometry.dimensions(geometry);
+                if(dims!=null){autoFitDone=true;lastVideoDimensions=dims;fitGeneration=g;}
+                else scheduleAutoFit(2000);
+            });
+        }catch(Exception ignored){scheduleAutoFit(2000);}
     }
     private void fitVideo(){
         WebView current=browser;
         if(current==null||failed||!NavigationPolicy.allows(current.getUrl())){notice(R.string.fit_unavailable);return;}
         final int g=navigationGeneration;
         final String url=current.getUrl();
-        displayRestored=false;fitRequested=true;
+        stopAutoFit();displayRestored=false;fitRequested=true;autoFitDone=false;
         if(fullscreen!=null&&lastVideoDimensions!=null&&fitGeneration==g){
             fitFullscreen(lastVideoDimensions,true);return;
         }
@@ -875,13 +931,13 @@ public final class MainActivity extends Activity {
                 int[] dims=VideoGeometry.dimensions(VideoGeometry.parse(raw));
                 if(dims==null){notice(R.string.fit_unavailable);return;}
                 lastVideoDimensions=dims;fitGeneration=g;
-                if(displayRestored)return;
+                if(displayRestored)return;autoFitDone=true;
                 if(fullscreen!=null)fitFullscreen(dims,true);else notice(R.string.fit_applied);
             });
         }catch(Exception ignored){notice(R.string.fit_unavailable);}
     }
     private void restoreVideoDisplay(){
-        displayRestored=true;fitRequested=false;
+        stopAutoFit();displayRestored=true;fitRequested=false;autoFitDone=false;
         if(fullscreen!=null)fullscreen.setLayoutParams(new FrameLayout.LayoutParams(-1,-1));
         WebView current=browser;
         if(current==null||!NavigationPolicy.allows(current.getUrl()))return;
@@ -923,6 +979,7 @@ public final class MainActivity extends Activity {
             +"\n根布局："+root.getWidth()+" × "+root.getHeight()
             +"\n网页容器："+browserFrame.getWidth()+" × "+browserFrame.getHeight()
             +"\n全屏容器："+(fullscreen==null?"未进入":fullscreen.getWidth()+" × "+fullscreen.getHeight())
+            +"\n沉浸显示："+theaterMode+" / 自动适屏："+autoFitDone
             +"\n页面类型："+(browser==null?"无":ResumePolicy.key(browser.getUrl())!=null?"标准剧集":NavigationPolicy.allowsPlayerPage(browser.getUrl())?"其他官方播放域页面":"官方网页")
             +"\nJava 堆使用："+((runtime.totalMemory()-runtime.freeMemory())/1048576)+" MiB"
             +"\n页面："+pageState+"\n异常："+failure
@@ -947,7 +1004,7 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(Color.rgb(18,25,35));
         column.setVisibility(View.VISIBLE);
         if (callback != null) callback.onCustomViewHidden();
-        if (browser != null) browser.requestFocus();
+        if (browser != null) browser.requestFocus();refitAfterLayout();
     }
 
     private void cancelPointerGesture(){mouseConfirmDown=false;if(cursor!=null)cursor.cancelDrag();}
@@ -966,6 +1023,9 @@ public final class MainActivity extends Activity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int key = event.getKeyCode();
+        if(webMode&&hasWindowFocus()&&!panelVisible()&&(key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE||key==KeyEvent.KEYCODE_MEDIA_REWIND||key==KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)){
+            if(event.getAction()==KeyEvent.ACTION_UP)runPlayerCommand(key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE?0:key==KeyEvent.KEYCODE_MEDIA_REWIND?1:2);return true;
+        }
         if(panelVisible()&&hasWindowFocus()&&event.getAction()==KeyEvent.ACTION_DOWN
             &&(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT)){
             View focused=getCurrentFocus();
@@ -1021,13 +1081,7 @@ public final class MainActivity extends Activity {
         if(panelVisible()){hidePlayerPanel();return;}
         if (!webMode) { if(!nativeTv.back())super.onBackPressed(); return; }
         if (fullscreen != null) { exitFullscreen(); return; }
-        if(theaterMode){
-            // The official web-fullscreen control is a toggle. Restore app chrome even if
-            // the provider no longer exposes the control; the viewer can then leave the page.
-            WebView current=browser;
-            if(officialPlayer())current.evaluateJavascript(YoukuControls.bind(current.getUrl(),YoukuControls.WEB_FULL),null);
-            leaveTheater();restoreNavFocus();return;
-        }
+        if(theaterMode){exitTheater();return;}
         cancelPublicSearch();
         if (qrRequested) { cancelQr(); updateStatus(); }
         if (mouseMode) { setMouseMode(false); restoreNavFocus(); return; }
@@ -1097,7 +1151,7 @@ public final class MainActivity extends Activity {
     @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(!hasFocus)cancelPointerGesture();}
     @Override protected void onPause() {
         cancelPointerGesture();
-        resumedActivity=false;cancelPublicSearch();cancelQr();cancelMediaRequest();stopPlaybackPolling();stopTracking();
+        stopAutoFit();resumedActivity=false;cancelPublicSearch();cancelQr();cancelMediaRequest();stopPlaybackPolling();stopTracking();
         if (browser != null) browser.onPause();
         flushCookies();
         super.onPause();
@@ -1110,7 +1164,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();resumedActivity=true;
         if (browser != null) browser.onResume();
-        schedulePlayback(0);
+        schedulePlayback(0);scheduleAutoFit(500);
     }
     @Override protected void onDestroy() {
         destroyed = true;
