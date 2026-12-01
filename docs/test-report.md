@@ -247,3 +247,9 @@ Owner requested fixing basic capabilities before further testing. See [upstream-
 
 ## Stage 2 — foundation diagnostics (not production acceptance)
 See [foundation-stage2.md](foundation-stage2.md). 14 independent Java probe-policy assertions and 10 Python fixture assertions passed. One direct 360 request unreachable in current environment; prior catalogue 403 and login block remain. No Android compile, APK install, X5 init, actual rendering/decoding or user test performed.
+
+## Stage 2 — Mac mini 构建与 Sony 内核诊断
+
+正式 0.7.0 和 System、X5 实验 APK 的构建、验签及 Lint 均通过。单测分别为 26、2、2 项，Lint 均为 0 错误。两个实验包首次因缺少 TV 横幅未通过 Lint，修复后重跑通过。未覆盖电视上的正式 App。
+
+360 固定搜索返回 HTTP 200 和 8 条记录，0 条符合规则的优酷链接。目录保留历史 HTTP 403 阻塞。System WebView 66.0.3359.158 在索尼 Android 9 上解码并完整显示 160×90 的本地 H.264 样片，方向键和 OK 通过。本次公开首页可渲染，公开搜索受阻，公开账号入口未确认。实验包已卸载。X5 遗留 SDK 的来源和内核交付门槛未通过，未安装或初始化，未形成双内核实测对比。完整证据见 [Stage 2 基础能力验证结果](foundation-stage2-results.md)。
