@@ -21,11 +21,13 @@ final class VideoGeometry {
         +"left:Math.round(r.left),top:Math.round(r.top),fit:getComputedStyle(v).objectFit||'',paused:!!v.paused,"
         +"ready:v.readyState,network:v.networkState,error:v.error?v.error.code:0});";
     static final String READ="(function(){try{"+SELECT+SNAPSHOT+"}catch(e){return '{}';}})()";
-    static String fit(String host,String path){
+    static String fit(String host,String path,int webWidth,int webHeight){
         if(host==null||path==null)return null;
         // Match the user-selected page at execution; do not include query or fragment.
         return "(function(){try{if(location.hostname!=="+JSONObject.quote(host)+"||location.pathname!=="+JSONObject.quote(path)+")return '{}';"
             +SELECT+"if(n!==1)return '{}';var w=document.documentElement.clientWidth||window.innerWidth,h=document.documentElement.clientHeight||window.innerHeight;"
+            // A mobile page may report a CSS viewport taller than the visible WebView.
+            +(webWidth>0&&webHeight>0?"h=Math.min(h,Math.floor(w*"+webHeight+"/"+webWidth+"));":"")
             +"for(var p=v.parentElement;p&&p!==document.body;p=p.parentElement){var s=getComputedStyle(p),r=p.getBoundingClientRect();"
             +"if(r.width>0&&/hidden|clip|scroll|auto/.test(s.overflowX))w=Math.min(w,r.width);"
             +"if(r.height>0&&/hidden|clip|scroll|auto/.test(s.overflowY))h=Math.min(h,r.height);}"

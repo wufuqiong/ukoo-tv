@@ -869,7 +869,7 @@ public final class MainActivity extends Activity {
         try{
             java.net.URI uri=new java.net.URI(url);
             // URI path is encoded in JS as a literal; query/credentials are never read or logged.
-            String script=fullscreen!=null?VideoGeometry.READ:VideoGeometry.fit(uri.getHost(),uri.getRawPath());
+            String script=fullscreen!=null?VideoGeometry.READ:VideoGeometry.fit(uri.getHost(),uri.getRawPath(),current.getWidth(),current.getHeight());
             current.evaluateJavascript(script,raw->{
                 if(destroyed||current!=browser||g!=navigationGeneration||!url.equals(current.getUrl()))return;
                 int[] dims=VideoGeometry.dimensions(VideoGeometry.parse(raw));
