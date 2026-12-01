@@ -182,3 +182,6 @@ Read [foundation-stage2.md](foundation-stage2.md). Optional isolated engine APKs
 
 ## 当前优先任务 — 0.7.1
 读 [foundation-stage3-handoff.md](foundation-stage3-handoff.md)，依据 Stage 2 真机结果继续执行本地编译、一次搜索预检、正常官方浏览/收录/播放的开发者验证。不要再次初始化遗留 X5，也不要自动重试目录。
+
+## 当前优先任务 — 0.7.2 playback-first
+按 [foundation-stage4-handoff.md](foundation-stage4-handoff.md) 执行；不重复 360/目录网络预检，不测试 X5。优先真机同一免费片的默认适屏、暂停/seek、沉浸及恢复；实际服务阻塞保留。

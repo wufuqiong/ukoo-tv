@@ -73,3 +73,6 @@ See [upstream-parity-review.md](upstream-parity-review.md). The official provide
 
 ## 0.7.1 evidence-based foundation route
 Keep system WebView (verified local H.264 decode); pause legacy X5. No automatic requests to the historically refused catalogue. Native library contains only explicitly collected public official direct links, not a claimed live catalogue. Explicit third-party metadata experiment; manual official login control and original fullscreen by default. See foundation-stage3-handoff.md for verification gates.
+
+## 0.7.2 playback-first after Stage 3
+Use measured Android viewport; bounded automatic fit for user-selected playback, separate app immersive and official fullscreen, exact actual official page guard for basic media controls. Manual named known direct-link library. Stop default catalogue and experimental 360 UI requests; no restored live directory. See foundation-stage4-handoff.md.
