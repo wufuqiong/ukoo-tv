@@ -7,7 +7,7 @@ This handoff records the Phase 1 and Phase 2 baseline and the owner's retest pla
 - Repository: https://github.com/wufuqiong/ukoo-tv
 - Branch: main; prior verified build baseline: 763d11086e03f46ba16f2cbd7bff25d34eebc3a8; UI iteration starts from 7c3bed80e0c3f6ed6253f9b90ba51211586786e8.
 - Upstream: VonChange/utao, 99c413ae3e5c5245ac714c32eb5d5c90ab63199b; retain GPL-3.0 and attribution.
-- Version: 0.6.1 (versionCode 7); application ID com.ukoo.tv.
+- Version: 0.6.2 (versionCode 8); application ID com.ukoo.tv.
 - Build root: android/x5; ONLY Gradle module :ukoo is included. The old :app and web/tv-web are upstream reference sources, not shipped in the new APK.
 - Java 17, Gradle wrapper 8.7, AGP 8.6.0, min SDK 28 (Android 9), compile/target SDK 34.
 - Platform is Android TV / Google TV (Sony), not Apple tvOS. On a Mac use Android SDK + Gradle + ADB; Xcode itself cannot build Android APKs. A coding agent can execute these commands in the local terminal.
@@ -167,3 +167,6 @@ Latest iteration adds compact controls, native numbered episode grid, playback s
 
 ## Current handoff — 0.6.1 final review
 [Final source review](final-review.md) supersedes earlier UI iteration instructions. Source fixes and independent regression checks complete (36 Java assertions + 6 JS guard scenarios). Full Gradle/JUnit, lint, APK inspection and Sony device tests remain NOT RUN. Use existing Mac mini, debug key and Android 9 TV. No emulator. Build once after final review; fix only evidence-backed blockers, preserve safe fallback behavior, append verified results to test-report.md. Do not treat prior 0.2.0 test results as evidence for 0.6.1.
+
+## Current handoff — 0.6.2 retest fixes
+Read docs/device-fixes-0.6.2.md FIRST. The 0.6.1 Mac mini build and device findings are now in test-report.md; this iteration fixes code paths based on real feedback. Use the existing Mac mini and signing, build and run the focused retest in that document. 16 independent Java assertions passed; no Android build/device result yet for 0.6.2. Provider refusal and verification remain unresolved; no access bypass. Preserve all historical failures and record actual new results.

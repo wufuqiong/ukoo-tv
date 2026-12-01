@@ -60,3 +60,6 @@ Independent javac harness executed 21 assertions for next episode ordering/dupli
 
 ## Final source review (0.6.1)
 See [final-review.md](final-review.md), the authoritative current version, review findings, verification and outstanding device gates. Source-level fixes supersede older implementation notes; no claim of device or full Android build success. One consolidated test on Sony Android 9 remains next.
+
+## 0.6.2 device feedback iteration
+See [device-fixes-0.6.2.md](device-fixes-0.6.2.md) for the current source fixes and targeted real-device verification. Native directory is provider-blocked in the 0.6.1 test; use explicit normal official browsing/import fallback. Video fit, diagnostics and manual drag remain pending real-device verification.

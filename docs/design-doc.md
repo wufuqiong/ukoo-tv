@@ -64,3 +64,6 @@ Compact player overlay, native episode grid and speed controls, one-shot opt-in 
 
 ## Final source review (0.6.1)
 See [final-review.md](final-review.md) for current review findings and acceptance gate. Exact episode-bound script commands, stale callback guards, safer episode/title identity, direct search, background player teardown, scoped remote focus and cache failure handling. The next stage is consolidated build/lint/device acceptance, not new features.
+
+## 0.6.2 real-device feedback
+The 0.6.1 test revealed HTTP 403 directory, provider verification blocks, crop/quality and missing diagnostics. See device-fixes-0.6.2.md for source changes and next targeted verification. Keep actual WebView identity and all security controls.

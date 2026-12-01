@@ -88,6 +88,7 @@ public final class MainActivity extends Activity {
     private int[] lastVideoDimensions;
     private int fitGeneration=-1,diagnosticId;
     private int rejectedTlsResources;
+    private String pendingTopUrl;
     private boolean fitRequested,displayRestored;
 
     @Override public void onCreate(Bundle state) {
@@ -264,7 +265,7 @@ public final class MainActivity extends Activity {
         return !destroyed&&resumedActivity&&playerPage()&&browser==view&&navigationGeneration==generation&&key!=null&&key.equals(ResumePolicy.key(view.getUrl()));
     }
     private void invalidatePage(){
-        pageReady=false;navigationGeneration++;loadRequestId++;episodeRequestId++;
+        pendingTopUrl=null;pageReady=false;navigationGeneration++;loadRequestId++;episodeRequestId++;
         cancelPointerGesture();lastVideoDimensions=null;fitGeneration=-1;fitRequested=false;displayRestored=false;diagnosticId++;rejectedTlsResources=0;
         if(episodeDialog!=null){episodeDialog.dismiss();episodeDialog=null;}
     }
@@ -457,7 +458,7 @@ public final class MainActivity extends Activity {
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 if(view!=browser||destroyed)return;
                 cancelPointerGesture();lastVideoDimensions=null;fitGeneration=-1;fitRequested=false;displayRestored=false;diagnosticId++;rejectedTlsResources=0;
-                pageReady=false;navigationGeneration++;episodeRequestId++;
+                pendingTopUrl=url;pageReady=false;navigationGeneration++;episodeRequestId++;
                 hidePlayerPanel();stopPlaybackPolling();stopTracking();
                 qrActionInFlight=false;
                 if (qrRequested && !TvRoutes.isAccountPage(url)) cancelQr();
@@ -483,7 +484,7 @@ public final class MainActivity extends Activity {
                 if(view!=browser||destroyed)return;
                 String rejected=error.getUrl();
                 // All certificate failures are canceled; a failed subresource does not establish top-level failure.
-                if(rejected!=null&&(rejected.equals(view.getUrl())||(!pageReady&&rejected.equals(lastWebUrl))))markFailure("TLS 证书验证失败",R.string.tls_error);
+                if(rejected!=null&&(rejected.equals(view.getUrl())||(!pageReady&&(rejected.equals(pendingTopUrl)||rejected.equals(lastWebUrl)))))markFailure("TLS 证书验证失败",R.string.tls_error);
                 else rejectedTlsResources++;
             }
             @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error) {
@@ -666,7 +667,7 @@ public final class MainActivity extends Activity {
             status.setText(R.string.qr_wait);
             status.setVisibility(View.VISIBLE);
         }
-        browser.loadUrl(url);
+        pendingTopUrl=url;browser.loadUrl(url);
         homeButton.requestFocus();
         if (qr) {
             final int requestId=qrRequestId;
@@ -1036,13 +1037,18 @@ public final class MainActivity extends Activity {
             if(browser==null||getWidth()==0||getHeight()==0)return;
             downTime=SystemClock.uptimeMillis();dragOwner=browser;send(MotionEvent.ACTION_DOWN);invalidate();notice(R.string.drag_started);
         }
-        void endDrag(){if(dragOwner!=null){send(MotionEvent.ACTION_UP);dragOwner=null;invalidate();}}
-        void cancelDrag(){if(dragOwner!=null){send(MotionEvent.ACTION_CANCEL);dragOwner=null;invalidate();}}
-        private void send(int action){
-            if(dragOwner==null||dragOwner!=browser)return;
+        void endDrag(){finishDrag(MotionEvent.ACTION_UP);}
+        void cancelDrag(){finishDrag(MotionEvent.ACTION_CANCEL);}
+        private void finishDrag(int action){
+            WebView owner=dragOwner;dragOwner=null;
+            if(owner!=null){send(owner,action);invalidate();}
+        }
+        private void send(int action){send(dragOwner,action);}
+        private void send(WebView owner,int action){
+            if(owner==null||owner!=browser)return;
             MotionEvent e=MotionEvent.obtain(downTime,SystemClock.uptimeMillis(),action,x,y,0);
             e.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
-            try{dragOwner.dispatchTouchEvent(e);}finally{e.recycle();}
+            try{owner.dispatchTouchEvent(e);}finally{e.recycle();}
         }
         CursorOverlay() { super(MainActivity.this); setFocusable(false); setClickable(false); }
         void center() { x=getWidth()/2f; y=getHeight()/2f; invalidate(); }
