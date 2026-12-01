@@ -256,3 +256,9 @@ See [foundation-stage2.md](foundation-stage2.md). 14 independent Java probe-poli
 
 ## 0.7.1 — Stage 2 实测后候选修复
 详见 [foundation-stage3-handoff.md](foundation-stage3-handoff.md)。保留系统内核，取消原生目录自动请求，明确本地影视库与真实全站数据的区别；增强公开影视收录、索引结构诊断、官方登录入口及默认全屏。已执行 12 项公开链接模拟 DOM 断言通过。Android 构建、Python 新 fixture、真实网络及 0.7.1 真机均 NOT RUN。前次目录/登录阻塞仍有效。
+
+## Stage 3 — 0.7.1 基础功能开发者验证
+
+Mac mini 完成完整构建、签名与 APK 检查。修复单测编译异常后，JUnit 27 项通过，Lint 0 错误、22 警告。360 固定样例 HTTP 200，8 条记录均无 `youku` 字段。保留目录历史拒绝，本轮未重试。
+
+Sony Android 9 上的优酷首页和电影频道可浏览，真实收录仍为 0 条，优酷官方搜索遇到滑动验证。一段公开优酷影片实际播放，解码尺寸 960×540。修复后的手动适屏将显示框缩到 846×476 CSS px，完整画面可见，并验证恢复原框尺寸和返回原生界面。默认网页内仍有裁切，网页全屏尝试失败，官方登录入口未确认可用。本轮未使用模拟器、未测试 X5 或开展全面验收。完整执行与阻塞见 [Stage 3 结果](foundation-stage3-results.md)。
