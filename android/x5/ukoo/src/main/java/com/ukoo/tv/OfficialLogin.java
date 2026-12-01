@@ -40,7 +40,7 @@ final class OfficialLogin {
                 +"var a=document.querySelectorAll('button,a,[role=button],[data-spm=usercenter] img,.crmusercenter_avatar img'),out=[];"
                 +"for(var i=0;i<a.length&&i<2000;i++){var e=a[i],t=(e.getAttribute('aria-label')||e.getAttribute('title')||e.getAttribute('alt')||e.innerText||'').trim();"
                 +"if(visible(e)&&/^(登录|点击登录|立即登录|扫码登录)$/.test(t)&&out.indexOf(e)<0)out.push(e);}"
-                +"if(out.length!==1)return 'not_found';out[0].click();return 'opened';}catch(e){return 'unavailable';}})()";
+                +"if(out.length!==1)return 'not_found';out[0].click();return 'activated';}catch(e){return 'unavailable';}})()";
         }catch(Exception e){return null;}
     }
     static boolean opened(String result) { return "\"opened\"".equals(result); }

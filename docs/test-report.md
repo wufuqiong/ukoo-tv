@@ -253,3 +253,6 @@ See [foundation-stage2.md](foundation-stage2.md). 14 independent Java probe-poli
 正式 0.7.0 和 System、X5 实验 APK 的构建、验签及 Lint 均通过。单测分别为 26、2、2 项，Lint 均为 0 错误。两个实验包首次因缺少 TV 横幅未通过 Lint，修复后重跑通过。未覆盖电视上的正式 App。
 
 360 固定搜索返回 HTTP 200 和 8 条记录，0 条符合规则的优酷链接。目录保留历史 HTTP 403 阻塞。System WebView 66.0.3359.158 在索尼 Android 9 上解码并完整显示 160×90 的本地 H.264 样片，方向键和 OK 通过。本次公开首页可渲染，公开搜索受阻，公开账号入口未确认。实验包已卸载。X5 遗留 SDK 的来源和内核交付门槛未通过，未安装或初始化，未形成双内核实测对比。完整证据见 [Stage 2 基础能力验证结果](foundation-stage2-results.md)。
+
+## 0.7.1 — Stage 2 实测后候选修复
+详见 [foundation-stage3-handoff.md](foundation-stage3-handoff.md)。保留系统内核，取消原生目录自动请求，明确本地影视库与真实全站数据的区别；增强公开影视收录、索引结构诊断、官方登录入口及默认全屏。已执行 12 项公开链接模拟 DOM 断言通过。Android 构建、Python 新 fixture、真实网络及 0.7.1 真机均 NOT RUN。前次目录/登录阻塞仍有效。

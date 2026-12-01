@@ -17,3 +17,5 @@
 - Stage 2: docs/foundation-stage2.md describes optional isolated :engineprobe system/X5 diagnostics and public-data preflight. Production remains 0.7.0; do not add the experimental SDK to :ukoo or install probes without preflight/review and permission. No new owner-led acceptance until actual foundation gates pass.
 
 - 当前 Codex 执行入口：[docs/codex-stage2-handoff.md](docs/codex-stage2-handoff.md)。先完成 Mac mini 编译、离线/网络预检；真机只执行通过安全门槛且经许可的独立诊断实验。结果写入 docs/foundation-stage2-results.md，并追加 docs/test-report.md；不做完整用户验收，不修改正式应用数据。
+
+- 当前 0.7.1 基础修复和 Codex 执行任务：[docs/foundation-stage3-handoff.md](docs/foundation-stage3-handoff.md)。以 Stage 2 实测为依据，保留系统 WebView，暂停遗留 X5，停止自动请求拒绝目录。只执行本文件规定的开发者级验证，结果写 docs/foundation-stage3-results.md；未通过 P0 不进行完整用户验收。

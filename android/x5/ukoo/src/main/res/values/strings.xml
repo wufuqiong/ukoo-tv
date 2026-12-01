@@ -68,4 +68,5 @@
     <string name="official_fullscreen">网页全屏</string>
     <string name="collect_titles">收录影视</string>
     <string name="official_challenge">优酷要求验证。请使用官方页面完成，若仍拒绝则停止。</string>
+    <string name="login_activated">已点击官方登录入口，请以网页实际显示为准。</string>
 </resources>

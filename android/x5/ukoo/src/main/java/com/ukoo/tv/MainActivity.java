@@ -653,6 +653,7 @@ public final class MainActivity extends Activity {
         current.evaluateJavascript(script,result->{
             if(destroyed||!resumedActivity||current!=browser||g!=navigationGeneration||!url.equals(current.getUrl()))return;
             if(OfficialLogin.opened(result)){notice(R.string.qr_opened);}
+            else if("\"activated\"".equals(result)){notice(R.string.login_activated);}
             else if("\"challenge\"".equals(result)){notice(R.string.official_challenge);}
             else notice(R.string.qr_manual);
         });

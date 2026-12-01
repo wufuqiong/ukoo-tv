@@ -179,3 +179,6 @@ Read [foundation-stage2.md](foundation-stage2.md). Optional isolated engine APKs
 
 ## 当前 Codex 执行任务（优先）
 请按 [codex-stage2-handoff.md](codex-stage2-handoff.md) 执行 Stage 2 开发者验证并提交 foundation-stage2-results.md。该任务替代之前的全面复测安排，正式 App 仍为 0.7.0。
+
+## 当前优先任务 — 0.7.1
+读 [foundation-stage3-handoff.md](foundation-stage3-handoff.md)，依据 Stage 2 真机结果继续执行本地编译、一次搜索预检、正常官方浏览/收录/播放的开发者验证。不要再次初始化遗留 X5，也不要自动重试目录。

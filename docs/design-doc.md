@@ -70,3 +70,6 @@ The 0.6.1 test revealed HTTP 403 directory, provider verification blocks, crop/q
 
 ## 0.7.0 upstream parity and foundation recovery
 See [upstream-parity-review.md](upstream-parity-review.md). The official provider control adapter and separate basic media control path address architectural gaps. Independent 360 metadata search is explicitly labeled and unverified live. X5 is a separate feasibility investigation, not an included dependency. Catalogue/login acceptance remain blocked; freeze advanced work.
+
+## 0.7.1 evidence-based foundation route
+Keep system WebView (verified local H.264 decode); pause legacy X5. No automatic requests to the historically refused catalogue. Native library contains only explicitly collected public official direct links, not a claimed live catalogue. Explicit third-party metadata experiment; manual official login control and original fullscreen by default. See foundation-stage3-handoff.md for verification gates.
