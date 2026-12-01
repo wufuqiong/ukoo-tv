@@ -165,20 +165,36 @@ final class NativeTvView extends LinearLayout {
         action("打开影视链接",()->directLink());
         List<TitleItem> items=library.items("imported");
         heading("已收录影视");
-        if(items.isEmpty())note("在正常显示的优酷网页中选择「收录影视」，即可将公开影视链接保存在这里。");
+        if(items.isEmpty())note("可保存已知优酷影视链接，也可在正常网页中收录公开影视。");
         else grid(items);
     }
     private void directLink(){
+        LinearLayout fields=new LinearLayout(getContext());fields.setOrientation(VERTICAL);fields.setPadding(dp(20),0,dp(20),0);
         EditText input=new EditText(getContext());input.setSingleLine(true);input.setHint("https://v.youku.com/v_show/…");
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2048)});
-        AlertDialog dialog=new AlertDialog.Builder(getContext()).setTitle("打开优酷影视链接").setView(input)
-            .setNegativeButton("取消",null).setPositiveButton("打开",null).create();
-        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-            String url=CatalogPolicy.video(input.getText().toString().trim());
-            if(url==null){input.setError("请输入有效的优酷官方影视链接");return;}
-            dialog.dismiss();host.browse(url);
-        }));
+        EditText name=new EditText(getContext());name.setSingleLine(true);name.setHint("影视名称（仅保存时必填）");
+        name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(100)});
+        fields.addView(input);fields.addView(name);
+        AlertDialog dialog=new AlertDialog.Builder(getContext()).setTitle("打开优酷影视链接").setView(fields)
+            .setNegativeButton("取消",null).setNeutralButton("保存到影视库",null).setPositiveButton("打开",null).create();
+        dialog.setOnShowListener(d->{
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+                String url=CatalogPolicy.video(input.getText().toString().trim());
+                if(url==null){input.setError("请输入有效的优酷官方影视链接");return;}
+                dialog.dismiss();host.browse(url);
+            });
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
+                String url=CatalogPolicy.video(input.getText().toString().trim());
+                if(url==null){input.setError("请输入有效的优酷官方影视链接");return;}
+                TitleItem item;
+                try{item=TitleItem.parse(new org.json.JSONObject().put("title",name.getText().toString()).put("videoLink",url));}
+                catch(org.json.JSONException invalid){item=null;}
+                if(item==null){name.setError("请输入影视名称");return;}
+                library.importTitles(java.util.Collections.singletonList(item));
+                dialog.dismiss();select(1);View tile=cards.get(item.url);if(tile!=null)tile.requestFocus();else tabs[1].requestFocus();
+            });
+        });
         dialog.show();
     }
     private void grid(List<TitleItem> items){
@@ -279,9 +295,7 @@ final class NativeTvView extends LinearLayout {
             List<TitleItem> all=new ArrayList<>(index.values());all.addAll(library.items("imported"));all.addAll(library.items("favorites"));all.addAll(library.items("recent"));
             for(TitleItem x:all)if(x.name.toLowerCase(Locale.ROOT).contains(q))matches.put(x.url,x);
             action("优酷官方搜索",()->host.searchWeb(query));
-            action("360 影视索引（实验）",()->new AlertDialog.Builder(getContext()).setTitle("搜索 360 影视索引？")
-                .setMessage("将本次影视名称发送至 360。仅显示可识别的优酷官方链接；此前实际样例没有可用链接。")
-                .setNegativeButton("取消",null).setPositiveButton("搜索",(d,w)->searchIndex()).show());
+
             if(query.equals(remoteQuery)&&!remoteResults.isEmpty()){
                 heading("外部搜索结果");grid(remoteResults.subList(0,Math.min(60,remoteResults.size())));
             }

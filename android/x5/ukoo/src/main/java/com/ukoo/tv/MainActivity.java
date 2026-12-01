@@ -90,7 +90,9 @@ public final class MainActivity extends Activity {
     private int rejectedTlsResources;
     private String pendingTopUrl;
     private boolean fitRequested,displayRestored,theaterMode;
-    private int qualityRequestId,autoFitEpoch;
+    private int qualityRequestId,autoFitEpoch,autoFitAttempts;
+    private boolean autoFitInFlight;
+    private static final int MAX_AUTO_FIT_ATTEMPTS=30;
     private boolean playbackIntent,officialTheater,autoFitDone;
     private final Runnable autoFitProbe=()->probeAutoFit();
 
@@ -271,7 +273,7 @@ public final class MainActivity extends Activity {
         return !destroyed&&resumedActivity&&playerPage()&&browser==view&&navigationGeneration==generation&&key!=null&&key.equals(ResumePolicy.key(view.getUrl()));
     }
     private void invalidatePage(){
-        stopAutoFit();playbackIntent=false;autoFitDone=false;
+        stopAutoFit();playbackIntent=false;autoFitDone=false;autoFitAttempts=0;
         leaveTheater();
         pendingTopUrl=null;pageReady=false;navigationGeneration++;loadRequestId++;episodeRequestId++;
         cancelPointerGesture();lastVideoDimensions=null;fitGeneration=-1;fitRequested=false;displayRestored=false;diagnosticId++;rejectedTlsResources=0;
@@ -281,7 +283,7 @@ public final class MainActivity extends Activity {
     private boolean officialPlayer(){return browser!=null&&pageReady&&!failed&&YoukuControls.playerHost(browser.getUrl());}
     private void showPlaybackControls(){
         if(!officialPlayer()){notice(R.string.native_player_unavailable);return;}
-        playbackIntent=true;scheduleAutoFit(0);
+        if(!playbackIntent){playbackIntent=true;autoFitAttempts=0;}scheduleAutoFit(0);
         officialFullscreenKeys=false;setMouseMode(false);playerPanel.bringToFront();
         playerPanel.open(activeTitle==null?null:activeTitle.name);renderPlayerPanel();
         schedulePlayback(0);
@@ -325,12 +327,15 @@ public final class MainActivity extends Activity {
     private void toggleTheater(){
         if(!officialPlayer()){notice(R.string.native_player_unavailable);return;}
         if(theaterMode){exitTheater();return;}
+        if(fullscreen!=null){exitFullscreen();return;}
         WebView current=browser;int g=navigationGeneration;String url=current.getUrl();
         // App-owned immersive layout, independent of provider-specific fullscreen selectors.
         current.evaluateJavascript(VideoGeometry.READ,raw->{
             if(!sameOfficial(current,g,url))return;
             if(VideoGeometry.dimensions(VideoGeometry.parse(raw))==null){notice(R.string.fit_unavailable);return;}
-            hidePlayerPanel();setMouseMode(false);playbackIntent=true;officialTheater=false;enterTheater();
+            hidePlayerPanel();setMouseMode(false);playbackIntent=true;displayRestored=false;officialTheater=false;enterTheater();
+            // Explicit immersive request also fits paused video after the new measured layout.
+            current.postDelayed(()->{if(sameOfficial(current,g,url)&&theaterMode&&!displayRestored&&fullscreen==null)fitVideo(false);},350);
         });
     }
     private void exitTheater(){
@@ -339,7 +344,7 @@ public final class MainActivity extends Activity {
         leaveTheater();restoreNavFocus();refitAfterLayout();
     }
     private void refitAfterLayout(){
-        autoFitDone=false;
+        stopAutoFit();autoFitDone=false;autoFitAttempts=0;
         if(browser!=null)browser.post(()->{if(!destroyed&&webMode&&playbackIntent&&!displayRestored)scheduleAutoFit(250);});
     }
     private void enterTheater(){
@@ -539,8 +544,8 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 if(view!=browser||destroyed)return;
-                stopAutoFit();autoFitDone=false;
-                playbackIntent=playbackIntent||CatalogPolicy.video(url)!=null;
+                stopAutoFit();autoFitDone=false;autoFitAttempts=0;
+                playbackIntent=CatalogPolicy.video(url)!=null||(playbackIntent&&!pageReady&&NavigationPolicy.allows(url)&&!TvRoutes.isAccountPage(url)&&!PublicLinks.searchPage(url));
                 cancelPointerGesture();lastVideoDimensions=null;fitGeneration=-1;fitRequested=false;displayRestored=false;diagnosticId++;rejectedTlsResources=0;
                 leaveTheater();pendingTopUrl=url;pageReady=false;navigationGeneration++;episodeRequestId++;
                 hidePlayerPanel();stopPlaybackPolling();stopTracking();
@@ -805,7 +810,7 @@ public final class MainActivity extends Activity {
     private void updateStatus() {
         status.setText(pageState + (failed ? " · " + failure : ""));
         status.setVisibility(!theaterMode&&(failed || qrRequested || "加载中".equals(pageState)) ? View.VISIBLE : View.GONE);
-        if (failed) { progress.setVisibility(View.INVISIBLE); cancelQr();cancelPublicSearch();hidePlayerPanel();stopPlaybackPolling();stopTracking(); }
+        if (failed) { stopAutoFit();progress.setVisibility(View.INVISIBLE); cancelQr();cancelPublicSearch();hidePlayerPanel();stopPlaybackPolling();stopTracking(); }
     }
     private void markFailure(String reason,int message) {
         pageReady=false;failed=true;
@@ -886,55 +891,57 @@ public final class MainActivity extends Activity {
             }).setNegativeButton(R.string.cancel,null).show();
     }
     private void stopAutoFit(){
-        autoFitEpoch++;playbackHandler.removeCallbacks(autoFitProbe);
+        autoFitEpoch++;autoFitInFlight=false;playbackHandler.removeCallbacks(autoFitProbe);
     }
     private void scheduleAutoFit(long delay){
         playbackHandler.removeCallbacks(autoFitProbe);
         if(!destroyed&&resumedActivity&&webMode&&pageReady&&!failed&&browser!=null&&fullscreen==null
-            &&playbackIntent&&!displayRestored&&!autoFitDone)playbackHandler.postDelayed(autoFitProbe,delay);
+            &&playbackIntent&&!displayRestored&&!autoFitDone&&!autoFitInFlight&&autoFitAttempts<MAX_AUTO_FIT_ATTEMPTS)playbackHandler.postDelayed(autoFitProbe,delay);
     }
     private void probeAutoFit(){
         WebView current=browser;
-        if(current==null||!resumedActivity||!webMode||!pageReady||failed||fullscreen!=null||!playbackIntent||displayRestored||autoFitDone)return;
+        if(current==null||!resumedActivity||!webMode||!pageReady||failed||fullscreen!=null||!playbackIntent||displayRestored||autoFitDone||autoFitInFlight||autoFitAttempts>=MAX_AUTO_FIT_ATTEMPTS)return;
         String url=current.getUrl();if(!NavigationPolicy.allows(url))return;
-        int g=navigationGeneration,epoch=++autoFitEpoch;
+        int g=navigationGeneration,epoch=++autoFitEpoch;autoFitAttempts++;autoFitInFlight=true;
         try{
             java.net.URI uri=new java.net.URI(url);
             String script=VideoGeometry.fit(uri.getHost(),uri.getRawPath(),current.getWidth(),current.getHeight(),true);
-            if(script==null){scheduleAutoFit(1500);return;}
-            playbackHandler.postDelayed(()->{if(epoch==autoFitEpoch){autoFitEpoch++;scheduleAutoFit(2000);}},5000);
+            if(script==null){autoFitInFlight=false;scheduleAutoFit(1500);return;}
+            playbackHandler.postDelayed(()->{if(epoch==autoFitEpoch){autoFitEpoch++;autoFitInFlight=false;scheduleAutoFit(2000);}},5000);
             current.evaluateJavascript(script,raw->{
                 if(epoch!=autoFitEpoch||!sameOfficial(current,g,url)||displayRestored||fullscreen!=null)return;
-                autoFitEpoch++;
+                autoFitEpoch++;autoFitInFlight=false;
                 org.json.JSONObject geometry=VideoGeometry.parse(raw);
+                if(geometry!=null&&geometry.optBoolean("challenge")){playbackIntent=false;stopAutoFit();return;}
                 int[] dims=VideoGeometry.dimensions(geometry);
                 if(dims!=null){autoFitDone=true;lastVideoDimensions=dims;fitGeneration=g;}
                 else scheduleAutoFit(2000);
             });
-        }catch(Exception ignored){scheduleAutoFit(2000);}
+        }catch(Exception ignored){autoFitInFlight=false;scheduleAutoFit(2000);}
     }
-    private void fitVideo(){
+    private void fitVideo(){fitVideo(true);}
+    private void fitVideo(boolean notify){
         WebView current=browser;
-        if(current==null||failed||!NavigationPolicy.allows(current.getUrl())){notice(R.string.fit_unavailable);return;}
+        if(current==null||failed||!NavigationPolicy.allows(current.getUrl())){if(notify)notice(R.string.fit_unavailable);return;}
         final int g=navigationGeneration;
         final String url=current.getUrl();
-        stopAutoFit();displayRestored=false;fitRequested=true;autoFitDone=false;
+        stopAutoFit();final int request=autoFitEpoch;displayRestored=false;fitRequested=notify;autoFitDone=false;
         if(fullscreen!=null&&lastVideoDimensions!=null&&fitGeneration==g){
-            fitFullscreen(lastVideoDimensions,true);return;
+            fitFullscreen(lastVideoDimensions,notify);return;
         }
         try{
             java.net.URI uri=new java.net.URI(url);
             // URI path is encoded in JS as a literal; query/credentials are never read or logged.
             String script=fullscreen!=null?VideoGeometry.READ:VideoGeometry.fit(uri.getHost(),uri.getRawPath(),current.getWidth(),current.getHeight());
             current.evaluateJavascript(script,raw->{
-                if(destroyed||current!=browser||g!=navigationGeneration||!url.equals(current.getUrl()))return;
+                if(destroyed||!resumedActivity||current!=browser||g!=navigationGeneration||request!=autoFitEpoch||!url.equals(current.getUrl()))return;
                 int[] dims=VideoGeometry.dimensions(VideoGeometry.parse(raw));
-                if(dims==null){notice(R.string.fit_unavailable);return;}
+                if(dims==null){if(notify)notice(R.string.fit_unavailable);else scheduleAutoFit(1500);return;}
                 lastVideoDimensions=dims;fitGeneration=g;
                 if(displayRestored)return;autoFitDone=true;
-                if(fullscreen!=null)fitFullscreen(dims,true);else notice(R.string.fit_applied);
+                if(fullscreen!=null)fitFullscreen(dims,notify);else if(notify)notice(R.string.fit_applied);
             });
-        }catch(Exception ignored){notice(R.string.fit_unavailable);}
+        }catch(Exception ignored){if(notify)notice(R.string.fit_unavailable);}
     }
     private void restoreVideoDisplay(){
         stopAutoFit();displayRestored=true;fitRequested=false;autoFitDone=false;

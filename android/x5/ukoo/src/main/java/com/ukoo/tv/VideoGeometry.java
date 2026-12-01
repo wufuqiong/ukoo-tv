@@ -10,7 +10,7 @@ final class VideoGeometry {
     private VideoGeometry(){}
     private static final String SELECT=
         "if(location.protocol!=='https:'||!(location.hostname==='youku.com'||/\\.youku\\.com$/.test(location.hostname))||(location.port&&location.port!=='443'))return '{}';"
-        +"if(/请验证后继续|滑动验证|安全验证/.test((document.body&&document.body.innerText||'').slice(0,4000)))return '{}';"
+        +"if(/请验证后继续|滑动验证|安全验证/.test((document.body&&document.body.innerText||'').slice(0,4000)))return JSON.stringify({challenge:true});"
         +"var a=document.querySelectorAll('video'),v=null,n=0;"
         +"for(var i=0;i<a.length;i++){var e=a[i],r=e.getBoundingClientRect(),s=getComputedStyle(e);"
         +"if(r.width>40&&r.height>30&&e.videoWidth>0&&e.videoHeight>0&&s.visibility!=='hidden'&&s.display!=='none'){v=e;n++;}}";
