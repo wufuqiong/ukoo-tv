@@ -20,16 +20,25 @@ final class MetadataSearch {
         try{return "https://api.so.360kan.com/index?kw="+URLEncoder.encode(q,StandardCharsets.UTF_8.name());}
         catch(java.io.UnsupportedEncodingException e){return null;}
     }
+    static String firstDirectLink(Object value){
+        if(value instanceof String)return CatalogPolicy.video((String)value);
+        if(!(value instanceof JSONArray))return null;
+        JSONArray entries=(JSONArray)value;
+        for(int i=0;i<Math.min(30,entries.length());i++){
+            Object entry=entries.opt(i);
+            Object url=entry instanceof JSONObject?((JSONObject)entry).opt("url"):entry;
+            if(url instanceof String){String safe=CatalogPolicy.video((String)url);if(safe!=null)return safe;}
+        }
+        return null;
+    }
     static List<TitleItem> parse(String json)throws Exception{
         JSONArray rows=new JSONObject(json).getJSONObject("data").getJSONObject("longData").getJSONArray("rows");
         LinkedHashMap<String,TitleItem> out=new LinkedHashMap<>();
         for(int i=0;i<Math.min(100,rows.length());i++){
             JSONObject row=rows.optJSONObject(i);if(row==null)continue;
             JSONObject links=row.optJSONObject("playlinks");if(links==null)continue;
-            Object value=links.opt("youku");
-            if(value instanceof JSONArray){JSONObject first=((JSONArray)value).optJSONObject(0);value=first==null?null:first.optString("url");}
-            if(!(value instanceof String))continue;
-            String link=CatalogPolicy.video((String)value);if(link==null)continue;
+            String link=firstDirectLink(links.opt("youku"));
+            if(link==null||!(row.opt("titleTxt") instanceof String))continue;
             // Index posters may be hosted elsewhere; existing strict image policy deliberately rejects them.
             TitleItem item=TitleItem.parse(new JSONObject().put("title",row.optString("titleTxt"))
                 .put("summary",row.optString("year")).put("videoLink",link).put("img",row.optString("cover")));

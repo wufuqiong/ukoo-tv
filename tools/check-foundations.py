@@ -35,6 +35,58 @@ def canonical(value):
         return None
 
 
+def link_candidates(value):
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list):
+        return [entry.get('url') if isinstance(entry, dict) else entry
+                for entry in value[:30]]
+    return []
+
+
+def search_shape(data):
+    """Fixed categorical counters only: never print hostnames, paths, URLs or titles."""
+    rows = data['data']['longData']['rows']
+    if not isinstance(rows, list):
+        raise ValueError('rows are not an array')
+    result = dict(rows_with_playlinks=0, rows_with_youku=0, direct=0,
+                  official_other_path=0, non_official_host=0, non_https=0,
+                  malformed_or_empty=0, value_string=0, value_array=0, value_other=0)
+    for row in rows[:100]:
+        links = row.get('playlinks') if isinstance(row, dict) else None
+        if not isinstance(links, dict):
+            continue
+        result['rows_with_playlinks'] += 1
+        if 'youku' not in links:
+            continue
+        result['rows_with_youku'] += 1
+        value = links['youku']
+        result['value_string' if isinstance(value, str) else
+               'value_array' if isinstance(value, list) else 'value_other'] += 1
+        candidates = link_candidates(value)
+        for candidate in candidates or [None]:
+            if canonical(candidate):
+                result['direct'] += 1
+                continue
+            if not isinstance(candidate, str) or not candidate or len(candidate) > 2048:
+                result['malformed_or_empty'] += 1
+                continue
+            try:
+                parsed = U.urlsplit('https:' + candidate if candidate.startswith('//') else candidate)
+                host = parsed.hostname
+                if not host or parsed.username is not None or parsed.password is not None or parsed.port not in (None, 443):
+                    result['malformed_or_empty'] += 1
+                elif parsed.scheme != 'https':
+                    result['non_https'] += 1
+                elif host == 'youku.com' or host.endswith('.youku.com'):
+                    result['official_other_path'] += 1
+                else:
+                    result['non_official_host'] += 1
+            except ValueError:
+                result['malformed_or_empty'] += 1
+    return result
+
+
 def count_rows(data, mode):
     rows = (data['data']['filterData']['listData'] if mode == 'catalog'
             else data['data']['longData']['rows'])
@@ -50,9 +102,8 @@ def count_rows(data, mode):
             name = row.get('titleTxt')
             links = row.get('playlinks')
             link = links.get('youku') if isinstance(links, dict) else None
-            if isinstance(link, list):
-                link = link[0].get('url') if link and isinstance(link[0], dict) else None
-        target = canonical(link)
+        candidates = link_candidates(link) if mode == 'search' else [link]
+        target = next((safe for safe in (canonical(candidate) for candidate in candidates) if safe), None)
         if isinstance(name, str) and name.strip() and target:
             valid.add(target)
     return len(rows), len(valid)
@@ -61,7 +112,7 @@ def count_rows(data, mode):
 def probe(url, mode, label):
     # Match current app's anonymous request, not a forged device/browser identity.
     opener = R.build_opener(R.ProxyHandler({}), NoRedirect())
-    request = R.Request(url, headers={'Accept': 'application/json', 'User-Agent': 'UkooTV/0.7.0'})
+    request = R.Request(url, headers={'Accept': 'application/json', 'User-Agent': 'UkooTV/0.7.1'})
     try:
         with opener.open(request, timeout=10) as response:
             status = response.status
@@ -69,10 +120,12 @@ def probe(url, mode, label):
         if status != 200 or len(payload) > LIMIT:
             return dict(source=label, status='FAILED', http=status, reason='response_limit_or_status')
         try:
-            rows, valid = count_rows(json.loads(payload), mode)
+            data = json.loads(payload)
+            rows, valid = count_rows(data, mode)
+            shape = search_shape(data) if mode == 'search' else {}
         except (ValueError, KeyError, TypeError, UnicodeError):
             return dict(source=label, status='FAILED', http=status, reason='schema_mismatch')
-        return dict(source=label, status='PASS' if valid else 'EMPTY', http=status, rows=rows, valid_youku=valid)
+        return dict(source=label, status='PASS' if valid else 'EMPTY', http=status, rows=rows, valid_youku=valid, **shape)
     except urllib.error.HTTPError as exc:
         return dict(source=label, status='BLOCKED' if exc.code in DENIED else 'FAILED', http=exc.code)
     except (OSError, urllib.error.URLError) as exc:
@@ -94,7 +147,20 @@ def self_test():
         pass
     else:
         raise AssertionError('malformed schema accepted')
-    print('PASS: 10 offline fixture assertions')
+    sample = {'data': {'longData': {'rows': [
+        {'titleTxt': 'later', 'playlinks': {'youku': [{'url': 'https://redirect.example/'}, {'url': link}]}},
+        {'titleTxt': 'other', 'playlinks': {'youku': 'https://www.youku.com/'}},
+        {'titleTxt': 'http', 'playlinks': {'youku': 'http://v.youku.com/v_show/id_X1.html'}},
+        {'titleTxt': 'none', 'playlinks': {}},
+        {'titleTxt': 'empty', 'playlinks': {'youku': []}}]}}}
+    assert count_rows(sample, 'search') == (5, 1)
+    shape = search_shape(sample)
+    assert shape['rows_with_playlinks'] == 5 and shape['rows_with_youku'] == 4
+    assert shape['direct'] == 1 and shape['non_official_host'] == 1
+    assert shape['official_other_path'] == 1 and shape['non_https'] == 1
+    assert shape['malformed_or_empty'] == 1
+    assert shape['value_array'] == 2 and shape['value_string'] == 2
+    print('PASS: 16 offline fixture assertions')
 
 
 def main():

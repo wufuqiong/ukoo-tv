@@ -127,7 +127,7 @@ public final class MainActivity extends Activity {
         nativeTv=new NativeTvView(this,new NativeTvView.Host(){
             @Override public void browse(String url){activeTitle=null;selectedPlaybackUrl=null;openOfficial(url,false);if(browser!=null)browser.requestFocus();}
             @Override public void web(String url){activeTitle=null;selectedPlaybackUrl=null;openOfficial(url,true);}
-            @Override public void play(TitleItem title,String url){activeTitle=title;selectedPlaybackUrl=url;openOfficial(url,true);}
+            @Override public void play(TitleItem title,String url){activeTitle=title;selectedPlaybackUrl=url;openOfficial(url,false);if(browser!=null)browser.requestFocus();}
             @Override public void searchWeb(String query){openPublicSearch(query);}
             @Override public void signIn(){startQr();}
             @Override public void account(){openAccount();}
@@ -178,10 +178,9 @@ public final class MainActivity extends Activity {
     private void cancelPublicSearch(){publicSearchQuery=null;publicSearchId++;}
     private void openPublicSearch(String query){
         String url=TvRoutes.search(query);if(url==null)return;
-        openOfficial(url,true,false,query);
-        if(browser==null||publicSearchQuery==null)return;
-        final int id=publicSearchId;
-        browser.postDelayed(()->{if(id==publicSearchId)cancelPublicSearch();},18000);
+        activeTitle=null;selectedPlaybackUrl=null;
+        // Keep the visible official search page. Collection is an explicit user action.
+        openOfficial(url,false);if(browser!=null)browser.requestFocus();
     }
     private void probePublicSearch(WebView view,int g,int id,int attempt){
         if(destroyed||!webMode||view!=browser||g!=navigationGeneration||id!=publicSearchId||publicSearchQuery==null||failed||!pageReady||!PublicLinks.matchesSearch(view.getUrl(),publicSearchQuery))return;
@@ -618,7 +617,7 @@ public final class MainActivity extends Activity {
                 root.addView(view,new FrameLayout.LayoutParams(-1,-1));
                 view.requestFocus();
                 final int g=navigationGeneration;final String url=owner.getUrl();
-                if(!displayRestored&&NavigationPolicy.allows(url)){
+                if(fitRequested&&!displayRestored&&NavigationPolicy.allows(url)){
                     if(fitRequested&&lastVideoDimensions!=null&&fitGeneration==g)view.post(()->{if(fullscreen==view&&g==navigationGeneration&&!displayRestored)fitFullscreen(lastVideoDimensions,false);});
                     owner.evaluateJavascript(VideoGeometry.READ,raw->{
                         if(destroyed||owner!=browser||fullscreen!=view||g!=navigationGeneration||displayRestored||!url.equals(owner.getUrl()))return;
@@ -645,10 +644,23 @@ public final class MainActivity extends Activity {
     private void restoreNavFocus() {
         (lastNavButton == null ? homeButton : lastNavButton).requestFocus();
     }
+    private void loginOnCurrentPage(){
+        WebView current=browser;
+        if(current==null||failed||!pageReady){notice(R.string.qr_manual);return;}
+        String url=current.getUrl(),script=OfficialLogin.onPage(url);
+        if(script==null){notice(R.string.qr_manual);return;}
+        int g=navigationGeneration;
+        current.evaluateJavascript(script,result->{
+            if(destroyed||!resumedActivity||current!=browser||g!=navigationGeneration||!url.equals(current.getUrl()))return;
+            if(OfficialLogin.opened(result)){notice(R.string.qr_opened);}
+            else if("\"challenge\"".equals(result)){notice(R.string.official_challenge);}
+            else notice(R.string.qr_manual);
+        });
+    }
     private void loginFromPlayer(){
         if(!officialPlayer()){notice(R.string.native_player_unavailable);return;}
         hidePlayerPanel();if(fullscreen!=null)exitFullscreen();leaveTheater();
-        officialControl(YoukuControls.LOGIN);setMouseMode(true);
+        loginOnCurrentPage();
     }
     private void startQr() {
         openOfficial(NavigationPolicy.ACCOUNT,true,true);
@@ -699,6 +711,7 @@ public final class MainActivity extends Activity {
                     case 5: showSettings(); break;
                     case 6: fitVideo(); break;
                     case 7: importVisibleTitles(); break;
+                    case 8: loginOnCurrentPage(); break;
                     default: break;
                 }
             }).setNegativeButton(R.string.cancel,null).show();

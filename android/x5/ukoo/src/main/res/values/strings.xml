@@ -43,7 +43,7 @@
         <item>扫码登录</item><item>优酷账号中心</item><item>登录设置 / 清除登录</item>
     </string-array>
     <string-array name="tool_actions">
-        <item>遥控鼠标</item><item>重试当前页 / 扫码</item><item>放大网页</item><item>缩小网页</item><item>运行诊断</item><item>设置</item><item>适应屏幕</item><item>收录当前页影视</item>
+        <item>遥控鼠标</item><item>重试当前页</item><item>放大网页</item><item>缩小网页</item><item>运行诊断</item><item>设置</item><item>适应屏幕</item><item>收录当前页影视</item><item>打开当前页登录入口</item>
     </string-array>
     <string name="native_return">返回影视</string>
     <string name="native_player">播放控制</string>
@@ -67,4 +67,5 @@
     <string name="import_unavailable">当前官方页面没有可识别的公开影视，请先完成官方验证或继续浏览。</string>
     <string name="official_fullscreen">网页全屏</string>
     <string name="collect_titles">收录影视</string>
+    <string name="official_challenge">优酷要求验证。请使用官方页面完成，若仍拒绝则停止。</string>
 </resources>

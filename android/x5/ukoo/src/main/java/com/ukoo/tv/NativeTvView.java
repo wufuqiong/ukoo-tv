@@ -285,7 +285,7 @@ final class NativeTvView extends LinearLayout {
             if(query.equals(remoteQuery)&&!remoteResults.isEmpty()){
                 heading("外部搜索结果");grid(remoteResults.subList(0,Math.min(60,remoteResults.size())));
             }
-            heading("本地目录结果");
+            heading("本机影视结果");
             if(matches.isEmpty())note("暂无本地匹配");else grid(new ArrayList<>(matches.values()).subList(0,Math.min(60,matches.size())));
         }
     }
