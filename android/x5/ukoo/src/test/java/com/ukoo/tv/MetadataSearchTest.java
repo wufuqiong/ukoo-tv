@@ -17,7 +17,7 @@ public class MetadataSearchTest {
         assertEquals("https://v.youku.com/v_show/id_X1.html?s=series",items.get(0).url);
         assertEquals("https://v.youku.com/v_nextstage/id_X2.html",items.get(1).url);
     }
-    @Test public void laterDirectLink(){
+    @Test public void laterDirectLink() throws org.json.JSONException {
         org.json.JSONArray links=new org.json.JSONArray()
             .put(new org.json.JSONObject().put("url","https://redirect.example/"))
             .put(new org.json.JSONObject().put("url","https://v.youku.com/v_show/id_X2.html?token=private"))

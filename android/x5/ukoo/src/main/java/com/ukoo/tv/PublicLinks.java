@@ -37,9 +37,11 @@ final class PublicLinks {
         +"if(location.protocol!=='https:'||location.hostname!=='so.youku.com'||location.pathname.indexOf('/search_video/')!==0)return '[]';"
         +CARDS+"}catch(e){return '[]';}})()";
     static final String BROWSE="(function(){try{"
-        +"if(location.protocol!=='https:'||!(location.hostname==='www.youku.com'||location.hostname==='so.youku.com')||(location.port&&location.port!=='443'))return '[]';"
-        +"if(location.hostname==='www.youku.com'&&location.pathname!=='/'&&location.pathname.indexOf('/channel/')!==0&&location.pathname.indexOf('/category')!==0)return '[]';"
-        +"if(location.hostname==='so.youku.com'&&location.pathname.indexOf('/search_video/')!==0)return '[]';"
+        +"if(location.protocol!=='https:'||(location.port&&location.port!=='443'))return '[]';"
+        +"var host=location.hostname,path=location.pathname;"
+        +"var listing=(host==='www.youku.com'&&(path==='/'||path==='/ku/webhome'||path==='/ku/webmovie'||path.indexOf('/channel/')===0||path.indexOf('/category')===0))"
+        +"||(host==='movie.youku.com'&&path==='/')||(host==='so.youku.com'&&path.indexOf('/search_video/')===0);"
+        +"if(!listing)return '[]';"
         +CARDS+"}catch(e){return '[]';}})()";
     static final String EPISODES="(function(){try{"
         +"if(location.protocol!=='https:'||location.hostname!=='v.youku.com')return '[]';"

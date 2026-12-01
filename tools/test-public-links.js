@@ -28,4 +28,9 @@ check(run([link({title:"示例"})],"",{...home,pathname:"/ku/usc/index/"}).lengt
 check(run([link({title:"示例"})],"",{...home,protocol:"http:"}).length===0,"non TLS");
 check(run([link({title:"示例"})],"",{...home,hostname:"so.youku.com",pathname:"/search_video/q_test"}).length===1,"public search");
 check(run(Array.from({length:70},(_,i)=>link({title:"示例"+i,url:"https://v.youku.com/v_show/id_X"+i+".html"}))).length===60,"bounded");
+check(run([link({title:"示例"})],"",{...home,pathname:"/ku/webhome"}).length===1,"official home redirect");
+check(run([link({title:"示例"})],"",{...home,pathname:"/ku/webmovie"}).length===1,"official movie redirect");
+check(run([link({title:"示例"})],"",{...home,hostname:"movie.youku.com"}).length===1,"official movie landing");
+check(run([link({title:"示例"})],"",{...home,hostname:"movie.youku.com",pathname:"/account"}).length===0,"unrelated movie subdomain path");
+check(run([link({title:"示例"})],"",{...home,pathname:"/ku/webmovie-account"}).length===0,"unrelated web path");
 console.log("PASS: "+n+" public link fixture assertions");
