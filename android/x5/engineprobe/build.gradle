@@ -1,0 +1,54 @@
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+def tbsJar = rootProject.file('app/libs/tbs_sdk_thirdapp_v4.3.0.386_44286_sharewithdownloadwithfile_withoutGame_obfs_20230210_114429.jar')
+def expectedBlob = '465ea1be808f34ce2e77aff90794840003b904b3'
+android {
+    namespace 'com.ukoo.probe'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.ukoo.probe'
+        minSdk 28
+        targetSdk 34
+        versionCode 1
+        versionName '0.1'
+    }
+    flavorDimensions 'engine'
+    productFlavors {
+        system {
+            dimension 'engine'
+            applicationIdSuffix '.system'
+            resValue 'string', 'probe_name', 'Ukoo System Probe'
+        }
+        x5 {
+            dimension 'engine'
+            applicationIdSuffix '.x5'
+            resValue 'string', 'probe_name', 'Ukoo X5 Probe'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    x5Implementation files(tbsJar)
+    testImplementation libs.junit
+}
+// Pin the exact inherited binary; never fetch an arbitrary SDK at build time.
+tasks.register('verifyTbsJar') {
+    inputs.file(tbsJar)
+    doLast {
+        byte[] bytes = tbsJar.bytes
+        def md = java.security.MessageDigest.getInstance('SHA-1')
+        md.update(("blob " + bytes.length + ((char) 0)).getBytes('UTF-8'))
+        md.update(bytes)
+        if (md.digest().encodeHex().toString() != expectedBlob) {
+            throw new GradleException('Unexpected inherited TBS SDK; stop and review the binary.')
+        }
+    }
+}
+tasks.configureEach { t ->
+    if (t.name.startsWith('preX5') && t.name.endsWith('Build')) t.dependsOn('verifyTbsJar')
+}

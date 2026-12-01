@@ -15,3 +15,8 @@ dependencyResolutionManagement {
 rootProject.name = "UkooTV"
 // The inherited X5 app remains in the repository for reference only.
 include ':ukoo'
+
+// Separate diagnostics APKs; the production :ukoo build never includes TBS.
+if (providers.gradleProperty("engineProbe").orNull == "true") {
+    include ':engineprobe'
+}
