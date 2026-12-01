@@ -107,6 +107,7 @@ public final class MainActivity extends Activity {
         homeButton = button(R.string.native_return, v -> returnToNative());
         button(R.string.native_player, v -> showPlaybackControls());
         button(R.string.official_fullscreen, v -> officialControl(YoukuControls.WEB_FULL));
+        button(R.string.collect_titles, v -> importVisibleTitles());
         button(R.string.cursor, v -> setMouseMode(true));
         button(R.string.tv_more, v -> showTools());
         lastNavButton=homeButton;
@@ -124,7 +125,8 @@ public final class MainActivity extends Activity {
         column.addView(browserFrame, new LinearLayout.LayoutParams(-1,0,1));
         bookmarks=new PlaybackBookmarks(this);
         nativeTv=new NativeTvView(this,new NativeTvView.Host(){
-            @Override public void web(String url){activeTitle=null;openOfficial(url,true);}
+            @Override public void browse(String url){activeTitle=null;selectedPlaybackUrl=null;openOfficial(url,false);if(browser!=null)browser.requestFocus();}
+            @Override public void web(String url){activeTitle=null;selectedPlaybackUrl=null;openOfficial(url,true);}
             @Override public void play(TitleItem title,String url){activeTitle=title;selectedPlaybackUrl=url;openOfficial(url,true);}
             @Override public void searchWeb(String query){openPublicSearch(query);}
             @Override public void signIn(){startQr();}
@@ -639,7 +641,7 @@ public final class MainActivity extends Activity {
     private int dp(float n) { return (int)(n*getResources().getDisplayMetrics().density+0.5f); }
     private void notice(int res) { if (!destroyed) Toast.makeText(this,res,Toast.LENGTH_SHORT).show(); }
     private void openHome() { openOfficial(NavigationPolicy.HOME,false); }
-    private void openAccount() { openOfficial(NavigationPolicy.ACCOUNT,true); }
+    private void openAccount() { openOfficial(NavigationPolicy.ACCOUNT,false); if(browser!=null)browser.requestFocus(); }
     private void restoreNavFocus() {
         (lastNavButton == null ? homeButton : lastNavButton).requestFocus();
     }
@@ -752,7 +754,7 @@ public final class MainActivity extends Activity {
     }
     private void retryPage() {
         if (resetting) return;
-        if (qrRequested || (browser!=null && TvRoutes.isAccountPage(browser.getUrl()))) { startQr(); return; }
+        if (qrRequested) { cancelQr(); return; }
         String current = browser == null ? null : browser.getUrl();
         openOfficial(NavigationPolicy.allows(current) ? current : lastWebUrl,false);
     }
@@ -1016,6 +1018,14 @@ public final class MainActivity extends Activity {
         if (qrRequested) { cancelQr(); updateStatus(); }
         if (mouseMode) { setMouseMode(false); restoreNavFocus(); return; }
         if (browser != null && browser.hasFocus()) { restoreNavFocus(); return; }
+        if(browser!=null&&browser.canGoBack()){
+            android.webkit.WebBackForwardList history=browser.copyBackForwardList();
+            int previous=history.getCurrentIndex()-1;
+            if(previous>=0&&NavigationPolicy.allows(history.getItemAtIndex(previous).getUrl())){
+                invalidatePage();cancelMediaRequest();hidePlayerPanel();stopPlaybackPolling();stopTracking();activeTitle=null;selectedPlaybackUrl=null;
+                browser.goBack();browser.requestFocus();return;
+            }
+        }
         returnToNative();
     }
 

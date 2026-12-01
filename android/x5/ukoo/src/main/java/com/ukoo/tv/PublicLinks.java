@@ -29,8 +29,9 @@ final class PublicLinks {
         +"if(href.indexOf('https://v.youku.com/v_show/id_')!==0&&href.indexOf('https://v.youku.com/v_nextstage/id_')!==0)continue;"
         +"if(seen[href]||!visible(e))continue;var im=e.querySelector('img');"
         +"var name=e.getAttribute('title')||(im&&im.getAttribute('alt'))||text(e);"
-        +"if(!name||name.length>100||!im)continue;seen[href]=1;"
-        +"out.push({title:name,videoLink:href,img:publicImage(im),summary:''});}"
+        +"name=(name||'').replace(/\\s+/g,' ').trim();"
+        +"if(!name||name.length>100||/^(播放|立即播放|观看|详情|更多|预告|VIP|会员)$/i.test(name))continue;seen[href]=1;"
+        +"out.push({title:name,videoLink:href,img:im?publicImage(im):'',summary:''});}"
         +"return JSON.stringify(out);";
     static final String SEARCH="(function(){try{"
         +"if(location.protocol!=='https:'||location.hostname!=='so.youku.com'||location.pathname.indexOf('/search_video/')!==0)return '[]';"

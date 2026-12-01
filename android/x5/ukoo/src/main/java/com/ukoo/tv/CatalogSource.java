@@ -115,7 +115,7 @@ final class CatalogSource {
         connection.setConnectTimeout(8000);connection.setReadTimeout(10000);
         connection.setUseCaches(false);
         connection.setRequestProperty("Accept",accept);
-        connection.setRequestProperty("User-Agent","UkooTV/0.7.0");
+        connection.setRequestProperty("User-Agent","UkooTV/0.7.1");
         try{
             int code=connection.getResponseCode();if(code!=200)throw new HttpStatus(code);
             int length=connection.getContentLength();

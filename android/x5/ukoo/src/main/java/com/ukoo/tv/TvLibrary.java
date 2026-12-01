@@ -28,6 +28,13 @@ final class TvLibrary {
     void opened(TitleItem item){
         List<TitleItem> list=items("recent");list.removeIf(x->x.url.equals(item.url));list.add(0,item);save("recent",list);
     }
+    void importTitles(List<TitleItem> incoming){
+        java.util.LinkedHashMap<String,TitleItem> merged=new java.util.LinkedHashMap<>();
+        for(TitleItem item:incoming)if(item!=null&&!merged.containsKey(item.url))merged.put(item.url,item);
+        for(TitleItem item:items("imported"))if(!merged.containsKey(item.url))merged.put(item.url,item);
+        save("imported",new ArrayList<>(merged.values()));
+    }
+    void clearImported(){prefs.edit().remove("imported").apply();}
     void clearRecent(){prefs.edit().remove("recent").apply();}
     private void save(String key,List<TitleItem> list){
         JSONArray a=new JSONArray();

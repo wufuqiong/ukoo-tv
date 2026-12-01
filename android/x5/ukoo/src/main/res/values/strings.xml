@@ -66,4 +66,5 @@
     <string name="fit_applied">已尝试适应屏幕，请确认实际画面。</string>
     <string name="import_unavailable">当前官方页面没有可识别的公开影视，请先完成官方验证或继续浏览。</string>
     <string name="official_fullscreen">网页全屏</string>
+    <string name="collect_titles">收录影视</string>
 </resources>
