@@ -322,6 +322,7 @@ final class NativeTvView extends LinearLayout {
         LinearLayout row=new LinearLayout(getContext());row.setGravity(Gravity.CENTER_VERTICAL);
         EditText input=new EditText(getContext());input.setSingleLine(true);input.setTextSize(20);input.setTextColor(Color.WHITE);
         input.setHintTextColor(MUTED);input.setHint("输入影视名称");input.setText(query);
+        input.setContentDescription("影视索引搜索（360），仅显示优酷官方链接");
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(100)});input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         row.addView(input,new LayoutParams(0,dp(52),1));
         Runnable submit=()->{
@@ -329,9 +330,9 @@ final class NativeTvView extends LinearLayout {
             android.view.inputmethod.InputMethodManager ime=(android.view.inputmethod.InputMethodManager)getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
             if(ime!=null)ime.hideSoftInputFromWindow(input.getWindowToken(),0);
             begin(2);search();tabs[2].requestFocus();
-            if(TvRoutes.search(query)!=null)host.searchWeb(query);
+            if(TvRoutes.search(query)!=null)searchIndex();
         };
-        Button go=button("搜索",submit);row.addView(go,new LayoutParams(dp(100),dp(48)));
+        Button go=button("索引搜索",submit);row.addView(go,new LayoutParams(dp(100),dp(48)));
         input.setOnEditorActionListener((v,id,event)->{if(id==EditorInfo.IME_ACTION_SEARCH){submit.run();return true;}return false;});
         body.addView(row,new LayoutParams(-1,-2));
 
@@ -340,13 +341,26 @@ final class NativeTvView extends LinearLayout {
             LinkedHashMap<String,TitleItem> matches=new LinkedHashMap<>();
             List<TitleItem> all=new ArrayList<>(index.values());all.addAll(library.items("favorites"));all.addAll(library.items("recent"));
             for(TitleItem x:all)if(x.name.toLowerCase(Locale.ROOT).contains(q))matches.put(x.url,x);
-            action("优酷全站搜索",()->host.searchWeb(query));
+            action("搜索影视索引（360）",()->searchIndex());
+            action("优酷官方搜索",()->host.searchWeb(query));
             if(query.equals(remoteQuery)&&!remoteResults.isEmpty()){
-                heading("优酷网页影视结果");grid(remoteResults.subList(0,Math.min(60,remoteResults.size())));
+                heading("影视搜索结果");grid(remoteResults.subList(0,Math.min(60,remoteResults.size())));
             }
             heading("本地目录结果");
             if(matches.isEmpty())note("暂无本地匹配");else grid(new ArrayList<>(matches.values()).subList(0,Math.min(60,matches.size())));
         }
+    }
+    private void searchIndex(){
+        if(closed||selectedTab!=2||query.isEmpty()||loading)return;
+        final int g=generation;final String term=query;loading=true;
+        TextView pending=text("正在搜索影视索引…",16,MUTED,false);body.addView(pending);
+        source.search(term,(items,failed)->{
+            if(closed||g!=generation||selectedTab!=2||!term.equals(query))return;
+            loading=false;body.removeView(pending);
+            if(failed){note("影视索引不可用，请使用优酷官方搜索。");return;}
+            if(items.isEmpty()){note("未找到可识别的优酷影视链接");return;}
+            showRemoteSearch(term,items);
+        });
     }
     void showWebsiteTitles(List<TitleItem> results){
         if(closed||results.isEmpty())return;

@@ -105,6 +105,7 @@ public final class MainActivity extends Activity {
         toolbar.setBackgroundColor(Color.rgb(18,25,35));
         homeButton = button(R.string.native_return, v -> returnToNative());
         button(R.string.native_player, v -> showPlaybackControls());
+        button(R.string.official_fullscreen, v -> officialControl(YoukuControls.WEB_FULL));
         button(R.string.cursor, v -> setMouseMode(true));
         button(R.string.tv_more, v -> showTools());
         lastNavButton=homeButton;
@@ -138,6 +139,7 @@ public final class MainActivity extends Activity {
             @Override public void next(){findNext(false);}
             @Override public void autoNext(){if(autoTarget!=null){cancelAutoNext();renderPlayerPanel();}else findNext(true);}
             @Override public void official(){showVideoTools();}
+            @Override public void quality(){showQuality();}
             @Override public void bookmark(){toggleTracking();}
             @Override public void resume(){resumeBookmark();}
             @Override public void close(){hidePlayerPanel();}
@@ -270,8 +272,9 @@ public final class MainActivity extends Activity {
         if(episodeDialog!=null){episodeDialog.dismiss();episodeDialog=null;}
     }
     private boolean panelVisible(){return playerPanel!=null&&playerPanel.getVisibility()==View.VISIBLE;}
+    private boolean officialPlayer(){return browser!=null&&!failed&&NavigationPolicy.allowsPlayerPage(browser.getUrl());}
     private void showPlaybackControls(){
-        if(!playerPage()){showVideoTools();return;}
+        if(!playerPage()&&!officialPlayer()){showVideoTools();return;}
         officialFullscreenKeys=false;setMouseMode(false);playerPanel.bringToFront();
         playerPanel.open(activeTitle==null?null:activeTitle.name);renderPlayerPanel();
         schedulePlayback(0);
@@ -290,9 +293,51 @@ public final class MainActivity extends Activity {
         playerPanel.update(playbackState,trackedVideo!=null,available,autoTarget!=null);
     }
     private void runPlayerCommand(int action){
+        if(action==0&&officialPlayer()){officialControl(YoukuControls.PLAY);return;}
         if(!playerPage())return;
         String script=PlayerControls.script(action);if(script==null)return;
         executePlayer(script);
+    }
+    private boolean sameOfficial(WebView view,int generation,String url){
+        return !destroyed&&resumedActivity&&webMode&&browser==view&&generation==navigationGeneration
+            &&officialPlayer()&&url.equals(view.getUrl());
+    }
+    private void officialControl(String action){
+        if(!officialPlayer()){notice(R.string.native_player_unavailable);return;}
+        WebView current=browser;int g=navigationGeneration;String url=current.getUrl();
+        String script=YoukuControls.bind(url,action);if(script==null)return;
+        current.evaluateJavascript(script,raw->{
+            if(!sameOfficial(current,g,url))return;
+            if(!YoukuControls.ok(raw)){
+                if(YoukuControls.PLAY.equals(action)&&playerPage()){executePlayer(PlayerControls.script(0));return;}
+                notice(R.string.native_player_unavailable);
+            }else if(YoukuControls.WEB_FULL.equals(action)||YoukuControls.FULL.equals(action)){hidePlayerPanel();setMouseMode(false);}
+            schedulePlayback(0);
+        });
+    }
+    private void showQuality(){
+        if(!officialPlayer()){notice(R.string.native_player_unavailable);return;}
+        WebView current=browser;int g=navigationGeneration;String url=current.getUrl();
+        current.evaluateJavascript(YoukuControls.bind(url,YoukuControls.OPEN_QUALITY),raw->{
+            if(!sameOfficial(current,g,url))return;
+            current.postDelayed(()->readQuality(current,g,url,0),350);
+        });
+    }
+    private void readQuality(WebView current,int g,String url,int attempt){
+        if(!sameOfficial(current,g,url))return;
+        current.evaluateJavascript(YoukuControls.bind(url,YoukuControls.QUALITY_LIST),raw->{
+            if(!sameOfficial(current,g,url))return;
+            java.util.List<String> labels=YoukuControls.labels(raw);
+            if(labels.isEmpty()){
+                if(attempt<2)current.postDelayed(()->readQuality(current,g,url,attempt+1),400);
+                else {notice(R.string.native_player_unavailable);hidePlayerPanel();if(fullscreen==null)setMouseMode(true);}
+                return;
+            }
+            String[] choices=labels.toArray(new String[0]);
+            new AlertDialog.Builder(this).setTitle("官方画质")
+                .setItems(choices,(d,i)->{if(sameOfficial(current,g,url))officialControl(YoukuControls.quality(choices[i]));})
+                .setNegativeButton(R.string.cancel,null).show();
+        });
     }
     private void executePlayer(String script){
         if(!playerPage()||script==null||!resumedActivity)return;
@@ -769,9 +814,11 @@ public final class MainActivity extends Activity {
     private void showVideoTools(){
         setMouseMode(false);
         new AlertDialog.Builder(this).setTitle("视频显示")
-            .setItems(new String[]{"适应屏幕","显示诊断","画质 / 字幕（官方控制）","恢复原始显示"},(d,i)->{
+            .setItems(new String[]{"适应屏幕","显示诊断","画质 / 字幕（官方控制）","恢复原始显示","优酷网页全屏","优酷播放器全屏"},(d,i)->{
                 if(i==0){hidePlayerPanel();fitVideo();}else if(i==1)showDiagnostics();
                 else if(i==3){hidePlayerPanel();restoreVideoDisplay();}
+                else if(i==4){officialControl(YoukuControls.WEB_FULL);}
+                else if(i==5){officialControl(YoukuControls.FULL);}
                 else{hidePlayerPanel();if(fullscreen!=null){officialFullscreenKeys=true;fullscreen.requestFocus();notice(R.string.official_fullscreen_keys);}else setMouseMode(true);}
             }).setNegativeButton(R.string.cancel,null).show();
     }

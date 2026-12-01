@@ -73,6 +73,17 @@ final class CatalogSource {
             ui.post(()->{if(closed)return;if(!error){pages.put(cacheKey,new PageEntry(out));while(pages.size()>18)pages.remove(pages.keySet().iterator().next());}cb.done(out,error);});
         });}catch(java.util.concurrent.RejectedExecutionException busy){ui.post(()->{if(!closed)cb.done(new ArrayList<>(),true);});}
     }
+    void search(String query,Result cb){
+        String url=MetadataSearch.endpoint(query);
+        if(closed||url==null){if(!closed)cb.done(new ArrayList<>(),true);return;}
+        try{data.execute(()->{
+            List<TitleItem> items=new ArrayList<>();boolean failed=false;
+            try{items=MetadataSearch.parse(new String(read(url,2*1024*1024,"application/json"),java.nio.charset.StandardCharsets.UTF_8));}
+            catch(Exception e){failed=true;}
+            List<TitleItem> result=items;boolean error=failed;
+            ui.post(()->{if(!closed)cb.done(result,error);});
+        });}catch(java.util.concurrent.RejectedExecutionException e){ui.post(()->{if(!closed)cb.done(new ArrayList<>(),true);});}
+    }
     void poster(String url,ImageResult cb){
         if(closed)return;
         String safe=CatalogPolicy.image(url);if(safe==null){cb.done(null);return;}
@@ -104,7 +115,7 @@ final class CatalogSource {
         connection.setConnectTimeout(8000);connection.setReadTimeout(10000);
         connection.setUseCaches(false);
         connection.setRequestProperty("Accept",accept);
-        connection.setRequestProperty("User-Agent","UkooTV/0.6.2");
+        connection.setRequestProperty("User-Agent","UkooTV/0.7.0");
         try{
             int code=connection.getResponseCode();if(code!=200)throw new HttpStatus(code);
             int length=connection.getContentLength();

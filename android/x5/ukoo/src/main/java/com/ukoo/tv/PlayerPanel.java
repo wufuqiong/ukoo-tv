@@ -14,7 +14,7 @@ import android.widget.TextView;
 
 /** Remote-friendly native bottom sheet, usable over official fullscreen video. */
 final class PlayerPanel extends LinearLayout {
-    interface Host {void command(int action);void episodes();void speed();void next();void autoNext();void official();void bookmark();void resume();void close();void leave();}
+    interface Host {void command(int action);void episodes();void speed();void next();void autoNext();void official();void quality();void bookmark();void resume();void close();void leave();}
     private final TextView title,time;
     private final ProgressBar progress;
     private final Button toggle,save,resume,auto;
@@ -28,7 +28,7 @@ final class PlayerPanel extends LinearLayout {
         LinearLayout row=row();toggle=button(row,"播放 / 暂停",()->host.command(0));
         button(row,"后退 10 秒",()->host.command(1));button(row,"前进 10 秒",()->host.command(2));
         button(row,"选集",host::episodes);button(row,"下一集",host::next);
-        LinearLayout second=row();button(second,"倍速",host::speed);button(second,"视频设置",host::official);
+        LinearLayout second=row();button(second,"倍速",host::speed);button(second,"画质",host::quality);button(second,"视频设置",host::official);
         save=button(second,"记录进度",host::bookmark);resume=button(second,"恢复进度",host::resume);
         auto=button(second,"连播：关",host::autoNext);
         // Back hides the overlay; no dedicated redundant hide button.
