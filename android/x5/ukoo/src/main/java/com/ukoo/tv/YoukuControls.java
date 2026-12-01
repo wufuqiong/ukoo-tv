@@ -26,7 +26,27 @@ final class YoukuControls {
                 +action+"}catch(e){return 'unavailable';}})()";
         }catch(Exception e){return null;}
     }
-    static final String PLAY="return clickOne('.kui-play-icon-0')?'ok':'unavailable';";
+    // Basic controls do not require a long episode or a recognized episode URL.
+    // Resume/auto-next retain their separate, stricter identity and duration checks.
+    private static final String MEDIA=
+        "var a=document.querySelectorAll('video'),v=null,n=0;for(var i=0;i<a.length;i++){var r=a[i].getBoundingClientRect(),s=getComputedStyle(a[i]);"
+        +"if(r.width>40&&r.height>30&&a[i].readyState>=2&&a[i].videoWidth>0&&s.visibility!=='hidden'&&s.display!=='none'){v=a[i];n++;}}"
+        +"if(n!==1||v.error)return 'unavailable';";
+    static final String PLAY="if(clickOne('.kui-play-icon-0'))return 'ok';"+MEDIA
+        +"if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}else v.pause();return 'ok';";
+    static final String STATUS=MEDIA
+        +"if(!isFinite(v.duration)||!isFinite(v.currentTime)||v.duration<1||v.duration>86400)return 'unavailable';"
+        +"return JSON.stringify({position:Math.floor(v.currentTime),duration:Math.floor(v.duration),paused:!!v.paused,ended:!!v.ended});";
+    static String seek(int delta){
+        if(delta!=-10&&delta!=10)return null;
+        return MEDIA+"if(!isFinite(v.duration)||!isFinite(v.currentTime))return 'unavailable';var target=Math.max(0,Math.min(v.duration,v.currentTime+"+delta+")),ok=false;"
+            +"for(var i=0;i<v.seekable.length;i++){if(target>=v.seekable.start(i)&&target<=v.seekable.end(i)){ok=true;break;}}"
+            +"if(!ok)return 'unavailable';v.currentTime=target;return 'ok';";
+    }
+    static String speed(int index){
+        String rate=PlaybackRate.value(index);if(rate==null)return null;
+        return MEDIA+"v.playbackRate="+rate+";return Math.abs(v.playbackRate-"+rate+")<0.01?'ok':'unavailable';";
+    }
     static final String WEB_FULL="return clickOne('#webfullscreen-icon')?'ok':'unavailable';";
     static final String FULL="return clickOne('#fullscreen-icon')?'ok':'unavailable';";
     static final String OPEN_QUALITY="return clickOne('[com=quality]')?'ok':'unavailable';";

@@ -19,13 +19,15 @@ final class PlaybackState {
     static final String SCRIPT="(function(){try{"+SELECT
         +"return JSON.stringify({position:Math.floor(v.currentTime),duration:Math.floor(v.duration),paused:!!v.paused,ended:!!v.ended});"
         +"}catch(e){return 'unavailable';}})()";
-    static PlaybackState parse(String raw){
+    static PlaybackState parse(String raw){return parse(raw,180);}
+    static PlaybackState parseBasic(String raw){return parse(raw,1);}
+    private static PlaybackState parse(String raw,int minimumDuration){
         if(raw==null||raw.length()>1000)return null;
         try{
             Object decoded=new JSONTokener(raw).nextValue();if(!(decoded instanceof String))return null;
             JSONObject j=new JSONObject((String)decoded);
             int pos=j.getInt("position"),dur=j.getInt("duration");
-            if(dur<180||dur>86400||pos<0||pos>dur+1)return null;
+            if(dur<minimumDuration||dur>86400||pos<0||pos>dur+1)return null;
             return new PlaybackState(pos,dur,j.getBoolean("paused"),j.getBoolean("ended"));
         }catch(Exception ignored){return null;}
     }

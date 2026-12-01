@@ -332,16 +332,16 @@ final class NativeTvView extends LinearLayout {
             begin(2);search();tabs[2].requestFocus();
             if(TvRoutes.search(query)!=null)searchIndex();
         };
-        Button go=button("索引搜索",submit);row.addView(go,new LayoutParams(dp(100),dp(48)));
+        Button go=button("360 搜索",submit);row.addView(go,new LayoutParams(dp(125),dp(48)));
         input.setOnEditorActionListener((v,id,event)->{if(id==EditorInfo.IME_ACTION_SEARCH){submit.run();return true;}return false;});
         body.addView(row,new LayoutParams(-1,-2));
+        note("影视名称发送至 360 影视索引，仅返回优酷链接。");
 
         if(!query.isEmpty()){
             String q=query.toLowerCase(Locale.ROOT);
             LinkedHashMap<String,TitleItem> matches=new LinkedHashMap<>();
             List<TitleItem> all=new ArrayList<>(index.values());all.addAll(library.items("favorites"));all.addAll(library.items("recent"));
             for(TitleItem x:all)if(x.name.toLowerCase(Locale.ROOT).contains(q))matches.put(x.url,x);
-            action("搜索影视索引（360）",()->searchIndex());
             action("优酷官方搜索",()->host.searchWeb(query));
             if(query.equals(remoteQuery)&&!remoteResults.isEmpty()){
                 heading("影视搜索结果");grid(remoteResults.subList(0,Math.min(60,remoteResults.size())));

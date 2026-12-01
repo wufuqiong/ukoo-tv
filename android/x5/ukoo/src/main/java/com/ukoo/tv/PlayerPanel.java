@@ -17,7 +17,7 @@ final class PlayerPanel extends LinearLayout {
     interface Host {void command(int action);void episodes();void speed();void next();void autoNext();void official();void quality();void bookmark();void resume();void close();void leave();}
     private final TextView title,time;
     private final ProgressBar progress;
-    private final Button toggle,save,resume,auto;
+    private final Button toggle,save,resume,auto,episodes,next;
     PlayerPanel(Context c,Host host){
         super(c);setOrientation(VERTICAL);setPadding(dp(24),dp(12),dp(24),dp(12));
         setBackgroundColor(0xf2101824);setClickable(true);
@@ -27,7 +27,7 @@ final class PlayerPanel extends LinearLayout {
         LayoutParams bar=new LayoutParams(-1,dp(8));bar.setMargins(0,dp(8),0,dp(12));addView(progress,bar);
         LinearLayout row=row();toggle=button(row,"播放 / 暂停",()->host.command(0));
         button(row,"后退 10 秒",()->host.command(1));button(row,"前进 10 秒",()->host.command(2));
-        button(row,"选集",host::episodes);button(row,"下一集",host::next);
+        episodes=button(row,"选集",host::episodes);next=button(row,"下一集",host::next);
         LinearLayout second=row();button(second,"倍速",host::speed);button(second,"画质",host::quality);button(second,"视频设置",host::official);
         save=button(second,"记录进度",host::bookmark);resume=button(second,"恢复进度",host::resume);
         auto=button(second,"连播：关",host::autoNext);
@@ -57,11 +57,12 @@ final class PlayerPanel extends LinearLayout {
         return focused;
     }
     void open(String name){title.setText(name==null||name.isEmpty()?"播放控制":name);setVisibility(VISIBLE);toggle.requestFocus();}
-    void update(PlaybackState s,boolean tracking,boolean hasBookmark,boolean autoNext){
+    void update(PlaybackState s,boolean tracking,boolean hasBookmark,boolean autoNext,boolean exactEpisode){
         if(s==null){time.setText("请使用官方播放器");progress.setProgress(0);toggle.setText("播放 / 暂停");}
         else{time.setText(ResumePolicy.time(s.position)+" / "+ResumePolicy.time(s.duration));progress.setProgress((int)(1000L*s.position/s.duration));toggle.setText(s.paused?"播放":"暂停");}
         save.setText(tracking?"停止记录":"记录进度");
         resume.setText("恢复进度");resume.setEnabled(hasBookmark&&s!=null);
         auto.setText(autoNext?"连播：开":"连播：关");
+        save.setEnabled(exactEpisode&&s!=null&&s.duration>=180);next.setEnabled(exactEpisode);auto.setEnabled(exactEpisode&&tracking);
     }
 }
