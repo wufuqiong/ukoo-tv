@@ -176,3 +176,6 @@ Read docs/device-fixes-0.6.2.md FIRST. The 0.6.1 Mac mini build and device findi
 
 ## Stage 2 — foundation diagnostics
 Read [foundation-stage2.md](foundation-stage2.md). Optional isolated engine APKs and data preflight now implemented; run developer build and offline/data checks first. Production remains 0.7.0 and is not ready for broad acceptance. Catalogue and login remain blocked; no device tests were run here.
+
+## 当前 Codex 执行任务（优先）
+请按 [codex-stage2-handoff.md](codex-stage2-handoff.md) 执行 Stage 2 开发者验证并提交 foundation-stage2-results.md。该任务替代之前的全面复测安排，正式 App 仍为 0.7.0。

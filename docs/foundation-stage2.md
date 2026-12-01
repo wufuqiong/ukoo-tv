@@ -36,3 +36,6 @@ One 360 sample search; catalogue first two pages per category, stop on first non
 
 ### Exact binary API surface check
 Read the inherited SDK ZIP central directory and decompressed the actual class files from Git blob 465ea1be808f34ce2e77aff90794840003b904b3. Parsed JVM method descriptors for QbSdk, WebView, WebViewClient, WebChromeClient, WebSettings and CookieManager. All inspected directly referenced TBS methods/callback signatures in the X5 adapter were present, including initX5Environment, getTbsVersion, getX5WebViewExtension, evaluateJavascript, HTTP/error/SSL callbacks, permission callback and cookie methods. This reduces SDK API mismatch risk but is not Android compilation or runtime verification. Verified committed Python script blob 6aeb6256e71e602ae0d708fa24a80c07b7d0f8d3 equals executed local source, and committed synthetic video blob 2d8f1f02f28b1efe446a3270010f164ecc4e00d7 equals ffprobe-verified local binary. No claim of live service or device success.
+
+## Codex execution handoff
+The actionable Mac mini build, network preflight, gated Sony developer experiment and result template are in [codex-stage2-handoff.md](codex-stage2-handoff.md). That document supersedes older acceptance instructions. Execution is pending.

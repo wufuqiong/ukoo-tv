@@ -15,3 +15,5 @@
 - 0.7.0 起暂停面向所有者的完整真机验收。先读 docs/upstream-parity-review.md；解决目录、搜索、官方登录和基础播放器的可用性门槛，再进入统一验收。构建/离线逻辑测试可先执行，不能用测试通过或菜单存在代替真实功能可用。不得绕过服务拒绝、验证或会员权限。
 
 - Stage 2: docs/foundation-stage2.md describes optional isolated :engineprobe system/X5 diagnostics and public-data preflight. Production remains 0.7.0; do not add the experimental SDK to :ukoo or install probes without preflight/review and permission. No new owner-led acceptance until actual foundation gates pass.
+
+- 当前 Codex 执行入口：[docs/codex-stage2-handoff.md](docs/codex-stage2-handoff.md)。先完成 Mac mini 编译、离线/网络预检；真机只执行通过安全门槛且经许可的独立诊断实验。结果写入 docs/foundation-stage2-results.md，并追加 docs/test-report.md；不做完整用户验收，不修改正式应用数据。
