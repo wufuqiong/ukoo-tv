@@ -84,6 +84,9 @@ public final class MainActivity extends Activity {
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private boolean mouseMode, resetting, destroyed, blocking;
     private boolean mouseConfirmDown;
+    private long mouseConfirmAt;
+    private int[] lastVideoDimensions;
+    private int fitGeneration=-1;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -260,11 +263,12 @@ public final class MainActivity extends Activity {
     }
     private void invalidatePage(){
         pageReady=false;navigationGeneration++;loadRequestId++;episodeRequestId++;
+        cancelPointerGesture();lastVideoDimensions=null;fitGeneration=-1;
         if(episodeDialog!=null){episodeDialog.dismiss();episodeDialog=null;}
     }
     private boolean panelVisible(){return playerPanel!=null&&playerPanel.getVisibility()==View.VISIBLE;}
     private void showPlaybackControls(){
-        if(!playerPage()){notice(R.string.native_player_unavailable);return;}
+        if(!playerPage()){showVideoTools();return;}
         officialFullscreenKeys=false;setMouseMode(false);playerPanel.bringToFront();
         playerPanel.open(activeTitle==null?null:activeTitle.name);renderPlayerPanel();
         schedulePlayback(0);
@@ -450,6 +454,7 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 if(view!=browser||destroyed)return;
+                cancelPointerGesture();lastVideoDimensions=null;fitGeneration=-1;
                 pageReady=false;navigationGeneration++;episodeRequestId++;
                 hidePlayerPanel();stopPlaybackPolling();stopTracking();
                 qrActionInFlight=false;
@@ -544,6 +549,7 @@ public final class MainActivity extends Activity {
                 fullscreen = view;
                 fullscreenCallback = callback;
                 column.setVisibility(View.GONE);
+                root.setBackgroundColor(Color.BLACK);
                 root.addView(view,new FrameLayout.LayoutParams(-1,-1));
                 view.requestFocus();
             }
@@ -611,6 +617,8 @@ public final class MainActivity extends Activity {
                     case 3: if(browser!=null) { browser.zoomOut(); setMouseMode(true); } break;
                     case 4: showDiagnostics(); break;
                     case 5: showSettings(); break;
+                    case 6: fitVideo(); break;
+                    case 7: importVisibleTitles(); break;
                     default: break;
                 }
             }).setNegativeButton(R.string.cancel,null).show();
@@ -731,17 +739,69 @@ public final class MainActivity extends Activity {
         if (browser != null) CookieManager.getInstance().setAcceptThirdPartyCookies(browser,enabled);
         notice(enabled ? R.string.cookie_on : R.string.cookie_off);
     }
-    private void showDiagnostics() {
-        String summary = diagnosticBase();
+    private void importVisibleTitles(){
         WebView current=browser;
-        if (current == null || !playerPage()) {
-            showDiagnosticDialog(summary+"\n播放器：当前不是优酷播放页面");
-            return;
+        if(current==null||failed||!pageReady||!NavigationPolicy.allows(current.getUrl())){notice(R.string.import_unavailable);return;}
+        final int g=navigationGeneration;
+        final String url=current.getUrl();
+        current.evaluateJavascript(PublicLinks.BROWSE,raw->{
+            if(destroyed||!resumedActivity||current!=browser||g!=navigationGeneration||!url.equals(current.getUrl()))return;
+            java.util.List<TitleItem> items=PublicLinks.parse(raw);
+            if(items.isEmpty()){notice(R.string.import_unavailable);return;}
+            returnToNative();nativeTv.showWebsiteTitles(items);
+        });
+    }
+    private void showVideoTools(){
+        setMouseMode(false);
+        new AlertDialog.Builder(this).setTitle("视频显示")
+            .setItems(new String[]{"适应屏幕","显示诊断","恢复官方控制"},(d,i)->{
+                if(i==0)fitVideo();else if(i==1)showDiagnostics();
+                else if(fullscreen!=null){officialFullscreenKeys=true;fullscreen.requestFocus();}
+                else setMouseMode(true);
+            }).setNegativeButton(R.string.cancel,null).show();
+    }
+    private void fitVideo(){
+        WebView current=browser;
+        if(current==null||failed||!NavigationPolicy.allows(current.getUrl())){notice(R.string.fit_unavailable);return;}
+        final int g=navigationGeneration;
+        final String url=current.getUrl();
+        if(fullscreen!=null&&lastVideoDimensions!=null&&fitGeneration==g){
+            fitFullscreen(lastVideoDimensions);return;
         }
-        final int generation=navigationGeneration;
-        current.evaluateJavascript(PlayerPageGuard.bind(current.getUrl(),PlayerProbe.SCRIPT),result->{
-            if (destroyed || !resumedActivity || browser != current || generation != navigationGeneration) return;
-            showDiagnosticDialog(summary+"\n"+PlayerProbe.describe(result));
+        try{
+            java.net.URI uri=new java.net.URI(url);
+            // URI path is encoded in JS as a literal; query/credentials are never read or logged.
+            String script=fullscreen!=null?VideoGeometry.READ:VideoGeometry.fit(uri.getHost(),uri.getRawPath());
+            current.evaluateJavascript(script,raw->{
+                if(destroyed||current!=browser||g!=navigationGeneration||!url.equals(current.getUrl()))return;
+                int[] dims=VideoGeometry.dimensions(VideoGeometry.parse(raw));
+                if(dims==null){notice(R.string.fit_unavailable);return;}
+                lastVideoDimensions=dims;fitGeneration=g;
+                if(fullscreen!=null)fitFullscreen(dims);else notice(R.string.fit_applied);
+            });
+        }catch(Exception ignored){notice(R.string.fit_unavailable);}
+    }
+    private void fitFullscreen(int[] dimensions){
+        View view=fullscreen;if(view==null)return;
+        int[] size=VideoLayoutPolicy.fit(root.getWidth(),root.getHeight(),dimensions[0],dimensions[1]);
+        if(size==null){notice(R.string.fit_unavailable);return;}
+        root.setBackgroundColor(Color.BLACK);
+        view.setLayoutParams(new FrameLayout.LayoutParams(size[0],size[1],Gravity.CENTER));
+        view.requestLayout();notice(R.string.fit_applied);
+    }
+    private void showDiagnostics() {
+        String summary=diagnosticBase();
+        WebView current=browser;
+        if(current==null||!NavigationPolicy.allows(current.getUrl())){
+            showDiagnosticDialog(summary+"\n视频布局：没有打开官方网页");return;
+        }
+        final int g=navigationGeneration;final String url=current.getUrl();
+        current.evaluateJavascript(VideoGeometry.READ,raw->{
+            if(destroyed||!resumedActivity||current!=browser||g!=navigationGeneration||!url.equals(current.getUrl()))return;
+            org.json.JSONObject geometry=VideoGeometry.parse(raw);
+            int[] dims=VideoGeometry.dimensions(geometry);
+            if(dims!=null){lastVideoDimensions=dims;fitGeneration=g;}
+            showDiagnosticDialog(summary+"\n"+VideoGeometry.describe(geometry));
         });
     }
     private String diagnosticBase() {
@@ -751,6 +811,10 @@ public final class MainActivity extends Activity {
         return "Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT
             +"\nWebView："+(info==null?"未知":info.packageName+" "+info.versionName)
             +"\n屏幕："+metrics.widthPixels+" × "+metrics.heightPixels
+            +"\n根布局："+root.getWidth()+" × "+root.getHeight()
+            +"\n网页容器："+browserFrame.getWidth()+" × "+browserFrame.getHeight()
+            +"\n全屏容器："+(fullscreen==null?"未进入":fullscreen.getWidth()+" × "+fullscreen.getHeight())
+            +"\n页面类型："+(browser==null?"无":ResumePolicy.key(browser.getUrl())!=null?"标准剧集":NavigationPolicy.allowsPlayerPage(browser.getUrl())?"其他官方播放域页面":"官方网页")
             +"\nJava 堆使用："+((runtime.totalMemory()-runtime.freeMemory())/1048576)+" MiB"
             +"\n页面："+pageState+"\n异常："+failure
             +"\n第三方 Cookie："+(compatibilityCookies?"本次运行允许":"默认禁止")
@@ -770,12 +834,15 @@ public final class MainActivity extends Activity {
         fullscreen = null;
         fullscreenCallback = null;officialFullscreenKeys=false;
         root.removeView(old);
+        root.setBackgroundColor(Color.rgb(18,25,35));
         column.setVisibility(View.VISIBLE);
         if (callback != null) callback.onCustomViewHidden();
         if (browser != null) browser.requestFocus();
     }
 
+    private void cancelPointerGesture(){mouseConfirmDown=false;if(cursor!=null)cursor.cancelDrag();}
     private void setMouseMode(boolean active) {
+        cancelPointerGesture();
         if (cursor == null || browser == null) {mouseMode=false;mouseConfirmDown=false;return;}
         mouseMode = active && fullscreen == null && !resetting;
         mouseConfirmDown = false;
@@ -800,6 +867,9 @@ public final class MainActivity extends Activity {
             }
             return true;
         }
+        if(hasWindowFocus()&&fullscreen!=null&&!panelVisible()&&(key==KeyEvent.KEYCODE_MENU||key==KeyEvent.KEYCODE_INFO)){
+            if(event.getAction()==KeyEvent.ACTION_UP)showVideoTools();return true;
+        }
         if(hasWindowFocus()&&playerPage()&&!mouseMode&&!panelVisible()&&fullscreen!=null
             &&(key==KeyEvent.KEYCODE_MENU||key==KeyEvent.KEYCODE_INFO||
                (!officialFullscreenKeys&&(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER)))){
@@ -819,10 +889,13 @@ public final class MainActivity extends Activity {
             return true;
         }
         if (confirm) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) mouseConfirmDown = true;
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0){mouseConfirmDown=true;mouseConfirmAt=SystemClock.uptimeMillis();}
             if (event.getAction() == KeyEvent.ACTION_UP && mouseConfirmDown) {
-                mouseConfirmDown = false;
-                cursor.click();
+                mouseConfirmDown=false;
+                if(event.isCanceled())cursor.cancelDrag();
+                else if(cursor.dragging())cursor.endDrag();
+                else if(SystemClock.uptimeMillis()-mouseConfirmAt>=650)cursor.startDrag();
+                else cursor.click();
             }
             return true;
         }
@@ -896,7 +969,9 @@ public final class MainActivity extends Activity {
         }
         if (cursor != null) { browserFrame.removeView(cursor); cursor = null; }
     }
+    @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(!hasFocus)cancelPointerGesture();}
     @Override protected void onPause() {
+        cancelPointerGesture();
         resumedActivity=false;cancelPublicSearch();cancelQr();cancelMediaRequest();stopPlaybackPolling();stopTracking();
         if (browser != null) browser.onPause();
         flushCookies();
@@ -927,6 +1002,21 @@ public final class MainActivity extends Activity {
     private final class CursorOverlay extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private float x,y;
+        private long downTime;
+        private WebView dragOwner;
+        boolean dragging(){return dragOwner!=null;}
+        void startDrag(){
+            if(browser==null||getWidth()==0||getHeight()==0)return;
+            downTime=SystemClock.uptimeMillis();dragOwner=browser;send(MotionEvent.ACTION_DOWN);invalidate();notice(R.string.drag_started);
+        }
+        void endDrag(){if(dragOwner!=null){send(MotionEvent.ACTION_UP);dragOwner=null;invalidate();}}
+        void cancelDrag(){if(dragOwner!=null){send(MotionEvent.ACTION_CANCEL);dragOwner=null;invalidate();}}
+        private void send(int action){
+            if(dragOwner==null||dragOwner!=browser)return;
+            MotionEvent e=MotionEvent.obtain(downTime,SystemClock.uptimeMillis(),action,x,y,0);
+            e.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+            try{dragOwner.dispatchTouchEvent(e);}finally{e.recycle();}
+        }
         CursorOverlay() { super(MainActivity.this); setFocusable(false); setClickable(false); }
         void center() { x=getWidth()/2f; y=getHeight()/2f; invalidate(); }
         void move(int key,int repeat) {
@@ -935,12 +1025,15 @@ public final class MainActivity extends Activity {
             if (key==KeyEvent.KEYCODE_DPAD_RIGHT) x+=step;
             if (key==KeyEvent.KEYCODE_DPAD_UP) y-=step;
             if (key==KeyEvent.KEYCODE_DPAD_DOWN) y+=step;
-            if (x<margin) browser.scrollBy(-(int)step,0);
-            if (x>getWidth()-margin) browser.scrollBy((int)step,0);
-            if (y<margin) browser.scrollBy(0,-(int)(step*3));
-            if (y>getHeight()-margin) browser.scrollBy(0,(int)(step*3));
+            if(!dragging()){
+                if (x<margin) browser.scrollBy(-(int)step,0);
+                if (x>getWidth()-margin) browser.scrollBy((int)step,0);
+                if (y<margin) browser.scrollBy(0,-(int)(step*3));
+                if (y>getHeight()-margin) browser.scrollBy(0,(int)(step*3));
+            }
             x=Math.max(margin,Math.min(x,Math.max(margin,getWidth()-margin)));
             y=Math.max(margin,Math.min(y,Math.max(margin,getHeight()-margin)));
+            if(dragging())send(MotionEvent.ACTION_MOVE);
             invalidate();
         }
         void click() {
@@ -957,7 +1050,7 @@ public final class MainActivity extends Activity {
             canvas.drawCircle(x,y,dp(11),paint);
             paint.setColor(Color.WHITE);
             canvas.drawCircle(x,y,dp(8),paint);
-            paint.setColor(Color.rgb(30,125,210));
+            paint.setColor(dragging()?Color.rgb(255,170,50):Color.rgb(30,125,210));
             canvas.drawCircle(x,y,dp(4),paint);
         }
     }

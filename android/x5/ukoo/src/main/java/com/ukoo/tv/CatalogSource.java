@@ -41,14 +41,21 @@ final class CatalogSource {
     private final LruCache<String,Bitmap> images=new LruCache<String,Bitmap>(12*1024*1024){
         @Override protected int sizeOf(String key,Bitmap value){return value.getByteCount();}
     };
-    private volatile boolean closed;
+    private volatile boolean closed,accessDenied;
+    boolean accessDenied(){return accessDenied;}
+    void allowRetry(){accessDenied=false;}
+    private static final class HttpStatus extends java.io.IOException {
+        final int status;HttpStatus(int status){super("HTTP response");this.status=status;}
+    }
     void page(int category,int page,Result cb){
         if(closed)return;
         String cacheKey=category+":"+page;PageEntry hit=pages.get(cacheKey);
         if(hit!=null&&android.os.SystemClock.elapsedRealtime()-hit.saved<PAGE_TTL){ui.post(()->{if(!closed)cb.done(new ArrayList<>(hit.items),false);});return;}
+        if(accessDenied){ui.post(()->{if(!closed)cb.done(new ArrayList<>(),true);});return;}
         try{data.execute(()->{
             List<TitleItem> result=new ArrayList<>();boolean failed=false;
             try{
+                if(accessDenied)throw new java.io.IOException("directory unavailable");
                 String url=CatalogPolicy.endpoint(category,page);
                 if(url==null)throw new IllegalArgumentException();
                 byte[] bytes=read(url,2*1024*1024,"application/json");
@@ -61,7 +68,7 @@ final class CatalogSource {
                 }
                 result.addAll(unique.values());
                 if(rows.length()>0&&result.isEmpty())failed=true;
-            }catch(Exception error){failed=true;}
+            }catch(Exception error){failed=true;if(error instanceof HttpStatus&&VideoLayoutPolicy.stopCatalogue(((HttpStatus)error).status))accessDenied=true;}
             List<TitleItem> out=result;boolean error=failed;
             ui.post(()->{if(closed)return;if(!error){pages.put(cacheKey,new PageEntry(out));while(pages.size()>18)pages.remove(pages.keySet().iterator().next());}cb.done(out,error);});
         });}catch(java.util.concurrent.RejectedExecutionException busy){ui.post(()->{if(!closed)cb.done(new ArrayList<>(),true);});}
@@ -97,9 +104,9 @@ final class CatalogSource {
         connection.setConnectTimeout(8000);connection.setReadTimeout(10000);
         connection.setUseCaches(false);
         connection.setRequestProperty("Accept",accept);
-        connection.setRequestProperty("User-Agent","UkooTV/0.6.1");
+        connection.setRequestProperty("User-Agent","UkooTV/0.6.2");
         try{
-            if(connection.getResponseCode()!=200)throw new java.io.IOException("HTTP response");
+            int code=connection.getResponseCode();if(code!=200)throw new HttpStatus(code);
             int length=connection.getContentLength();
             if(length>limit)throw new java.io.IOException("response too large");
             try(InputStream in=connection.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){

@@ -21,16 +21,25 @@ final class PublicLinks {
         +"if(!m)return '';var s=/[?&]s=([A-Za-z0-9_=-]{1,150})(?:[&#]|$)/.exec((e.search||''));return 'https://v.youku.com'+m[1]+(s?'?s='+s[1]:'');}"
         +"function publicImage(im){var m=/^https:\\/\\/[^/?#]+\\/[^?#]*/.exec(im.currentSrc||im.src||'');return m?m[0]:'';}"
         +"var a=document.querySelectorAll('a[href]'),out=[],seen={};";
-    static final String SEARCH="(function(){try{"
-        +"if(location.protocol!=='https:'||location.hostname!=='so.youku.com'||location.pathname.indexOf('/search_video/')!==0)return '[]';"
-        +COMMON
+    private static final String CARDS=
+        COMMON
+        +"var body=document.body;if(!body)return '[]';var visibleText=(body.innerText||'').slice(0,4000);"
+        +"if(/请验证后继续|滑动验证|安全验证/.test(visibleText))return '[]';"
         +"for(var i=0;i<a.length&&i<2500&&out.length<60;i++){var e=a[i],href=publicVideo(e);"
         +"if(href.indexOf('https://v.youku.com/v_show/id_')!==0&&href.indexOf('https://v.youku.com/v_nextstage/id_')!==0)continue;"
         +"if(seen[href]||!visible(e))continue;var im=e.querySelector('img');"
         +"var name=e.getAttribute('title')||(im&&im.getAttribute('alt'))||text(e);"
         +"if(!name||name.length>100||!im)continue;seen[href]=1;"
         +"out.push({title:name,videoLink:href,img:publicImage(im),summary:''});}"
-        +"return JSON.stringify(out);}catch(e){return '[]';}})()";
+        +"return JSON.stringify(out);";
+    static final String SEARCH="(function(){try{"
+        +"if(location.protocol!=='https:'||location.hostname!=='so.youku.com'||location.pathname.indexOf('/search_video/')!==0)return '[]';"
+        +CARDS+"}catch(e){return '[]';}})()";
+    static final String BROWSE="(function(){try{"
+        +"if(location.protocol!=='https:'||!(location.hostname==='www.youku.com'||location.hostname==='so.youku.com')||(location.port&&location.port!=='443'))return '[]';"
+        +"if(location.hostname==='www.youku.com'&&location.pathname!=='/'&&location.pathname.indexOf('/channel/')!==0&&location.pathname.indexOf('/category')!==0)return '[]';"
+        +"if(location.hostname==='so.youku.com'&&location.pathname.indexOf('/search_video/')!==0)return '[]';"
+        +CARDS+"}catch(e){return '[]';}})()";
     static final String EPISODES="(function(){try{"
         +"if(location.protocol!=='https:'||location.hostname!=='v.youku.com')return '[]';"
         +COMMON

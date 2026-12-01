@@ -10,7 +10,7 @@
     <string name="blocked">已阻止非受信任的页面跳转</string>
     <string name="tls_error">网站证书验证失败，已停止加载。</string>
     <string name="load_error">网页加载失败，请检查网络后返回首页重试。</string>
-    <string name="cursor_hint">方向键移动，OK 点击，返回退出鼠标模式</string>
+    <string name="cursor_hint">方向键移动；OK 点击；长按 OK 后松开开始拖动，再按 OK 松开，返回取消</string>
     <string name="webview_error">系统 WebView 无法启动，请更新电视系统及 WebView。</string>
     <string name="reset_done">本地网页数据已清除</string>
     <string name="account">账号</string>
@@ -43,7 +43,7 @@
         <item>扫码登录</item><item>优酷账号中心</item><item>登录设置 / 清除登录</item>
     </string-array>
     <string-array name="tool_actions">
-        <item>遥控鼠标</item><item>重试当前页 / 扫码</item><item>放大网页</item><item>缩小网页</item><item>运行诊断</item><item>设置</item>
+        <item>遥控鼠标</item><item>重试当前页 / 扫码</item><item>放大网页</item><item>缩小网页</item><item>运行诊断</item><item>设置</item><item>适应屏幕</item><item>收录当前页影视</item>
     </string-array>
     <string name="native_return">返回影视</string>
     <string name="native_player">播放控制</string>
@@ -61,4 +61,8 @@
     <string name="official_fullscreen_keys">已切换官方全屏遥控；菜单键可打开原生控制栏，返回键可退出全屏。</string>
     <string name="auto_requires_tracking">请先确认正片并开启进度记录，再设置本集连播。</string>
     <string name="next_unavailable">未找到明确的下一集，请使用官方选集。</string>
+    <string name="drag_started">拖动模式：方向键移动，OK 松开，返回取消</string>
+    <string name="fit_unavailable">未识别唯一视频，无法调整；请使用官方播放器的显示设置。</string>
+    <string name="fit_applied">已尝试适应屏幕，请确认实际画面。</string>
+    <string name="import_unavailable">当前官方页面没有可识别的公开影视，请先完成官方验证或继续浏览。</string>
 </resources>

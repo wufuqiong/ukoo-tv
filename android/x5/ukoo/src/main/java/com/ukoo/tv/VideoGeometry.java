@@ -1,0 +1,59 @@
+package com.ukoo.tv;
+
+import org.json.JSONObject;
+import org.json.JSONTokener;
+
+/** Read only top-level visible media geometry; never inspect frames, sources or authorization.
+ * The optional fit action changes only the selected video's display box, not decoding or rights.
+ */
+final class VideoGeometry {
+    private VideoGeometry(){}
+    private static final String SELECT=
+        "if(location.protocol!=='https:'||!(location.hostname==='youku.com'||/\\.youku\\.com$/.test(location.hostname))||(location.port&&location.port!=='443'))return '{}';"
+        +"var a=document.querySelectorAll('video'),v=null,n=0;"
+        +"for(var i=0;i<a.length;i++){var e=a[i],r=e.getBoundingClientRect(),s=getComputedStyle(e);"
+        +"if(r.width>40&&r.height>30&&e.videoWidth>0&&e.videoHeight>0&&s.visibility!=='hidden'&&s.display!=='none'){v=e;n++;}}";
+    private static final String SNAPSHOT=
+        "var w=document.documentElement.clientWidth||window.innerWidth,h=document.documentElement.clientHeight||window.innerHeight;"
+        +"if(n!==1)return JSON.stringify({count:n,viewportWidth:w,viewportHeight:h});"
+        +"var r=v.getBoundingClientRect();return JSON.stringify({count:n,viewportWidth:w,viewportHeight:h,"
+        +"width:v.videoWidth,height:v.videoHeight,boxWidth:Math.round(r.width),boxHeight:Math.round(r.height),"
+        +"left:Math.round(r.left),top:Math.round(r.top),fit:getComputedStyle(v).objectFit||'',paused:!!v.paused,"
+        +"ready:v.readyState,network:v.networkState,error:v.error?v.error.code:0});";
+    static final String READ="(function(){try{"+SELECT+SNAPSHOT+"}catch(e){return '{}';}})()";
+    static String fit(String host,String path){
+        if(host==null||path==null)return null;
+        // Match the user-selected page at execution; do not include query or fragment.
+        return "(function(){try{if(location.hostname!=="+JSONObject.quote(host)+"||location.pathname!=="+JSONObject.quote(path)+")return '{}';"
+            +SELECT+"if(n!==1)return '{}';var w=document.documentElement.clientWidth||window.innerWidth,h=document.documentElement.clientHeight||window.innerHeight;"
+            +"for(var p=v.parentElement;p&&p!==document.body;p=p.parentElement){var s=getComputedStyle(p),r=p.getBoundingClientRect();"
+            +"if(r.width>0&&/hidden|clip|scroll|auto/.test(s.overflowX))w=Math.min(w,r.width);"
+            +"if(r.height>0&&/hidden|clip|scroll|auto/.test(s.overflowY))h=Math.min(h,r.height);}"
+            +"if(w<40||h<30)return '{}';var k=Math.min(w/v.videoWidth,h/v.videoHeight);"
+            +"v.style.setProperty('object-fit','contain','important');"
+            +"v.style.setProperty('width',Math.floor(v.videoWidth*k)+'px','important');"
+            +"v.style.setProperty('height',Math.floor(v.videoHeight*k)+'px','important');"
+            +"v.style.setProperty('max-width','100%','important');v.style.setProperty('max-height','100%','important');"
+            +"try{v.scrollIntoView({block:'center',inline:'center'});}catch(e){v.scrollIntoView(false);}"
+            +SNAPSHOT+"}catch(e){return '{}';}})()";
+    }
+    static JSONObject parse(String raw){
+        if(raw==null||raw.length()>2000)return null;
+        try{Object decoded=new JSONTokener(raw).nextValue();return decoded instanceof String?new JSONObject((String)decoded):null;}
+        catch(Exception e){return null;}
+    }
+    static int[] dimensions(JSONObject o){
+        if(o==null||o.optInt("count")!=1)return null;
+        int w=o.optInt("width"),h=o.optInt("height");
+        return w>0&&h>0&&w<=16384&&h<=16384?new int[]{w,h}:null;
+    }
+    static String describe(JSONObject o){
+        if(o==null||!o.has("count"))return "视频布局：未获得状态";
+        String viewport="网页视口："+o.optInt("viewportWidth")+" × "+o.optInt("viewportHeight")+" CSS px";
+        if(dimensions(o)==null)return viewport+"\n可识别视频："+o.optInt("count")+"（未取得唯一视频尺寸；可能在独立播放器或 iframe）";
+        return viewport+"\n解码视频："+o.optInt("width")+" × "+o.optInt("height")
+            +"\n视频显示框："+o.optInt("boxWidth")+" × "+o.optInt("boxHeight")+" CSS px"
+            +"\n显示位置："+o.optInt("left")+", "+o.optInt("top")+"；适配："+o.optString("fit","未知")
+            +"\nreadyState："+o.optInt("ready")+" / networkState："+o.optInt("network")+" / 媒体错误："+o.optInt("error");
+    }
+}

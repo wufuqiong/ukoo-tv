@@ -154,29 +154,42 @@ final class NativeTvView extends LinearLayout {
         for(PlaybackBookmarks.Entry e:bookmarks.all())if(seen.add(e.title.url))resume.add(e.title);
         if(!resume.isEmpty()){heading("继续观看");grid(resume.subList(0,Math.min(columns,resume.size())));}
         categoryStrip(true);
+        if(source.accessDenied()){directoryUnavailable();return;}
         homeSection(0,new int[]{0,1,2,3});
     }
     private void homeSection(int offset,int[] sections){
         if(closed||selectedTab!=0||offset>=sections.length)return;
         int c=sections[offset],g=generation;
-        heading("热门"+CatalogPolicy.CATEGORIES[c]);
         TextView pending=text("正在加载…",16,MUTED,false);body.addView(pending);
         source.page(c,1,(items,failed)->{
             if(closed||g!=generation)return;
             body.removeView(pending);
+            if(failed&&source.accessDenied()){directoryUnavailable();return;}
             if(!failed&&!items.isEmpty()){
+                heading("热门"+CatalogPolicy.CATEGORIES[c]);
                 for(TitleItem item:items)if(index.size()<1200||index.containsKey(item.url))index.put(item.url,item);
                 grid(items.subList(0,Math.min(columns,items.size())));
-            }else note(failed?"目录暂不可用":"暂无内容");
+            }else if(!failed){homeSection(offset+1,sections);return;}
+            else {note("目录暂不可用");}
             action("更多"+CatalogPolicy.CATEGORIES[c],()->{category=c;begin(1);categories();categoryButtons[c].requestFocus();});
             if(failed)action("打开官方分类",()->host.web(TvRoutes.category(c)));
             homeSection(offset+1,sections);
         });
     }
+    private void directoryUnavailable(){
+        note("优酷暂未开放原生目录，请使用官方页面浏览。");
+        action("打开优酷",()->host.web(NavigationPolicy.HOME));
+        action("重试目录",()->{source.allowRetry();select(selectedTab);tabs[selectedTab].requestFocus();});
+    }
     private void categories(){
         categoryStrip(false);
         heading(CatalogPolicy.CATEGORIES[category]);
-        page=1;catalog.clear();requestPage(false);
+        page=1;catalog.clear();
+        if(source.accessDenied()){
+            note("原生目录暂不可用");action("打开官方分类",()->host.web(TvRoutes.category(category)));
+            action("重试目录",()->{source.allowRetry();select(1);categoryButtons[category].requestFocus();});return;
+        }
+        requestPage(false);
     }
     private void categoryStrip(boolean home){
         LinearLayout row=new LinearLayout(getContext());
@@ -202,11 +215,11 @@ final class NativeTvView extends LinearLayout {
             if(loadMoreButton!=null){body.removeView(loadMoreButton);loadMoreButton=null;}
             if(failed){
                 LinearLayout errorBox=new LinearLayout(getContext());errorBox.setOrientation(VERTICAL);
-                errorBox.addView(text("影视目录暂不可用",16,MUTED,false));
+                errorBox.addView(text(source.accessDenied()?"优酷暂未开放原生目录":"影视目录暂不可用",16,MUTED,false));
                 Button retry=button("重试",()->{});errorBox.addView(retry,new LayoutParams(-1,dp(48)));
                 Button official=button("打开优酷官方分类",()->host.web(TvRoutes.category(c)));
                 errorBox.addView(official,new LayoutParams(-1,dp(48)));body.addView(errorBox);
-                retry.setOnClickListener(v->{body.removeView(errorBox);page=p;loadMoreButton=button("正在加载…",()->{});body.addView(loadMoreButton,new LayoutParams(-1,dp(48)));loadMoreButton.requestFocus();requestPage(true);});
+                retry.setOnClickListener(v->{source.allowRetry();body.removeView(errorBox);page=p;loadMoreButton=button("正在加载…",()->{});body.addView(loadMoreButton,new LayoutParams(-1,dp(48)));loadMoreButton.requestFocus();requestPage(true);});
                 if(restore&&!detail)retry.requestFocus();
                 return;
             }
@@ -334,6 +347,13 @@ final class NativeTvView extends LinearLayout {
             heading("本地目录结果");
             if(matches.isEmpty())note("暂无本地匹配");else grid(new ArrayList<>(matches.values()).subList(0,Math.min(60,matches.size())));
         }
+    }
+    void showWebsiteTitles(List<TitleItem> results){
+        if(closed||results.isEmpty())return;
+        begin(1);categoryStrip(false);heading("官方网页影视");
+        for(TitleItem item:results)if(index.size()<1200||index.containsKey(item.url))index.put(item.url,item);
+        grid(results.subList(0,Math.min(60,results.size())));
+        View first=cards.get(results.get(0).url);if(first!=null)first.requestFocus();else tabs[1].requestFocus();
     }
     void showRemoteSearch(String term,List<TitleItem> results){
         if(closed||selectedTab!=2||!query.equals(term)||results.isEmpty())return;
